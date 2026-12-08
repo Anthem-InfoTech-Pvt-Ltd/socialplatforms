@@ -634,7 +634,7 @@ function Navbar() {
             style={{ width: 'auto', height: '36px' }}
           />
           <span className="text-xl font-semibold tracking-tight">
-            Social<span className="text-brand">Posts</span>
+            Social <span className="text-brand">Posts</span>
           </span>
         </Link>
 
@@ -906,7 +906,7 @@ export default function Home() {
         <SectionHead
           eyebrow="Features"
           title="Everything you need to run social media in one dashboard"
-          desc="From writing to publishing to tracking, SocialPosts keeps your whole posting workflow in one place."
+          desc="From writing to publishing to tracking, Social Posts keeps your whole posting workflow in one place."
         />
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {FEATURES.map((f) => (
@@ -1061,7 +1061,7 @@ export default function Home() {
             )}
           </div>
           <p className="mt-20 text-xs text-white/45">
-            © {new Date().getFullYear()} SocialPosts ·{' '}
+            © {new Date().getFullYear()} Social Posts ·{' '}
             <Link href="/privacy" className="underline hover:text-white">
               Privacy Policy
             </Link>

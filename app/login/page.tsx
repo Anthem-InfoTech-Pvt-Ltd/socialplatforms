@@ -121,7 +121,7 @@ export default function LoginPage() {
               style={{ width: 'auto', height: '36px' }}
             />
             <span className="text-xl font-semibold tracking-tight">
-              Social<span className="text-brand">Posts</span>
+              Social <span className="text-brand">Posts</span>
             </span>
           </Link>
 

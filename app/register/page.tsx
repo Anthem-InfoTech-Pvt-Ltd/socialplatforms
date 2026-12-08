@@ -15,7 +15,7 @@ import { ApiError, postJson } from '@/lib/auth-client';
 import { authErrorMessage } from '@/lib/auth-errors';
 import { ArrowRight, Check, Eye, EyeOff, Loader2, Lock, Mail, User, X } from 'lucide-react';
 
-const APP_NAME = 'SocialPosts';
+const APP_NAME = 'Social Posts';
 
 const fieldWrap =
   'group flex items-center gap-2.5 rounded-xl border border-line bg-white px-3.5 py-3 transition-all hover:border-navy/40 focus-within:border-navy focus-within:ring-4 focus-within:ring-brand/30';
@@ -142,7 +142,7 @@ export default function RegisterPage() {
               style={{ width: 'auto', height: '36px' }}
             />
             <span className="text-xl font-semibold tracking-tight">
-              Social<span className="text-brand">Posts</span>
+              Social <span className="text-brand">Posts</span>
             </span>
           </Link>
 
