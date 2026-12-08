@@ -53,7 +53,7 @@ export function Sidebar() {
           <img src="/image/logo.png" alt="Logo" className="w-full h-full object-contain" />
         </div>
         {!collapsed && (
-          <span className="text-lg font-semibold text-foreground tracking-tight">SocialHub</span>
+          <span className="text-lg font-semibold text-foreground tracking-tight">SocialPosts</span>
         )}
       </Link>
 

@@ -8,7 +8,7 @@ import { useAuth } from '@/store/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Eye, EyeOff, Mail, Lock, Loader2, AlertCircle } from 'lucide-react';
 
-const APP_NAME = 'SocialPosts';
+const APP_NAME = 'Social Posts';
 
 const fieldWrap =
   'flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] px-3.5 py-3 transition-colors focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20';
@@ -54,7 +54,7 @@ export default function LoginPage() {
         {/* Card */}
         <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/90 dark:bg-white/[0.05] p-7 shadow-xl shadow-slate-300/40 dark:shadow-black/30 backdrop-blur">
           <div className="mb-6 text-center">
-            <h2 className="text-2xl font-semibold text-slate-900 dark:text-white">Welcome back</h2>
+            <h2 className="text-2xl font-semibold text-slate-900 dark:text-white">Welcome Back</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Sign in to manage your accounts and publish posts
             </p>

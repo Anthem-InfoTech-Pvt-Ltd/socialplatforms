@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 export const metadata = {
-  title: "Privacy Policy | SocialHub",
+  title: "Privacy Policy | SocialPosts",
   description:
-    "Privacy Policy for SocialHub - Social Media Management Dashboard",
+    "Privacy Policy for SocialPosts - Social Media Management Dashboard",
 };
 
 export default function PrivacyPolicyPage() {
@@ -28,7 +28,7 @@ export default function PrivacyPolicyPage() {
               </h2>
 
               <p>
-                Welcome to <strong>SocialHub</strong>. Your privacy is important
+                Welcome to <strong>SocialPosts</strong>. Your privacy is important
                 to us. This Privacy Policy explains what information we collect,
                 how we use it, and how we protect your information when you use
                 our platform.
@@ -73,7 +73,7 @@ export default function PrivacyPolicyPage() {
               </h2>
 
               <p>
-                SocialHub may request permission to access your connected social
+                SocialPosts may request permission to access your connected social
                 media accounts through official APIs provided by platforms such
                 as Facebook, Instagram, LinkedIn, and X (Twitter).
               </p>
@@ -142,7 +142,7 @@ export default function PrivacyPolicyPage() {
               </h2>
 
               <p>
-                SocialHub integrates with trusted third-party services including
+                SocialPosts integrates with trusted third-party services including
                 social media providers and cloud infrastructure providers.
                 Please review their respective privacy policies for additional
                 information.
@@ -172,16 +172,16 @@ export default function PrivacyPolicyPage() {
 
               <div className="mt-4 rounded-lg border bg-gray-100 p-4">
                 <p>
-                  <strong>Application:</strong> SocialHub
+                  <strong>Application:</strong> SocialPosts
                 </p>
 
                 <p>
                   <strong>Email:</strong>{" "}
                   <a
-                    href="mailto:support@socialhub.app"
+                    href="mailto:support@socialPosts.app"
                     className="text-blue-600 hover:underline"
                   >
-                    support@socialhub.app
+                    support@socialPosts.app
                   </a>
                 </p>
 
