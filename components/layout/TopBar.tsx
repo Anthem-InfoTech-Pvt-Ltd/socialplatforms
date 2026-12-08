@@ -4,7 +4,6 @@ import { useState, useRef, useEffect } from 'react';
 import { useAuth } from '@/store/AuthContext';
 import Link from 'next/link';
 import { User, Settings, LogOut } from 'lucide-react';
-import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 export function TopBar() {
   const { user, logout } = useAuth();
@@ -43,7 +42,6 @@ export function TopBar() {
   return (
     <header className="border-b border-border bg-card sticky top-0 z-40">
       <div className="flex items-center justify-end gap-3 px-6 h-20">
-        <ThemeToggle />
 
         {user && (
           <div

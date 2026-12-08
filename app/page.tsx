@@ -756,8 +756,7 @@ export default function Home() {
   const primaryHref = isAuthenticated ? '/dashboard' : '/register';
   const primaryLabel = isAuthenticated ? 'Open dashboard' : 'Get started free';
 
-  // theme-independent: no `dark:` variants
-  const dockIcon = 'h-full w-full text-neutral-500';
+ const dockIcon = 'h-full w-full text-neutral-500';
   const dockItems = [
     { title: 'Home', icon: <HomeIcon className={dockIcon} />, href: '#home' },
     { title: 'Features', icon: <Layers className={dockIcon} />, href: '#features' },
