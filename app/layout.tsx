@@ -6,7 +6,6 @@ import './globals.css'
 import { AuthProvider } from '@/store/AuthContext'
 import { PostsProvider } from '@/store/PostsContext'
 import { AccountsProvider } from '@/store/AccountsContext'
-import { ThemeProvider } from '@/components/theme/ThemeProvider'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({
@@ -51,7 +50,6 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans antialiased bg-background">
-        <ThemeProvider>
           <AuthProvider>
             <PostsProvider>
               <AccountsProvider>
@@ -59,7 +57,6 @@ export default function RootLayout({
               </AccountsProvider>
             </PostsProvider>
           </AuthProvider>
-        </ThemeProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
