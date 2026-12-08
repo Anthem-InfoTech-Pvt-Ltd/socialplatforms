@@ -6,6 +6,7 @@ import './globals.css'
 import { AuthProvider } from '@/store/AuthContext'
 import { PostsProvider } from '@/store/PostsContext'
 import { AccountsProvider } from '@/store/AccountsContext'
+import { Toaster } from 'sonner'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
 const geistMono = Geist_Mono({
@@ -40,6 +41,7 @@ export default function RootLayout({
           <PostsProvider>
             <AccountsProvider>
               {children}
+              <Toaster position="top-right" richColors closeButton theme="light" />
             </AccountsProvider>
           </PostsProvider>
         </AuthProvider>
