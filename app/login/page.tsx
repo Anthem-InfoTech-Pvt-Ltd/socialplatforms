@@ -299,7 +299,7 @@ export default function LoginPage() {
                       </Button>
                     </form>
 
-                    <p className="mt-6 text-center text-sm text-navy/65">
+                    {/* <p className="mt-6 text-center text-sm text-navy/65">
                       Don&apos;t have an account?{' '}
                       <Link
                         href="/register"
@@ -307,7 +307,7 @@ export default function LoginPage() {
                       >
                         Sign Up
                       </Link>
-                    </p>
+                    </p> */}
                   </motion.div>
                 )}
               </AnimatePresence>
