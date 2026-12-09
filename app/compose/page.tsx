@@ -40,6 +40,7 @@ import {
   MoreHorizontal,
   ArrowUpRight,
   Bot,
+  Cloud,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 
@@ -48,6 +49,7 @@ const platformLimits: Record<string, number> = {
   instagram: 1000,
   linkedin: 1000,
   threads: 500,
+  bluesky: 300,
   google_business: 1500,
   google_chat: 4096,
 }
@@ -62,6 +64,8 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
   },
   linkedin: { label: 'LinkedIn', icon: LinkedinIcon, bg: '#0A66C2', ring: 'rgba(10,102,194,0.35)' },
   threads: { label: 'Threads', icon: AtSign, bg: '#2b2b2b', ring: 'rgba(0,0,0,0.3)' },
+  // TODO: swap Cloud for a dedicated Bluesky butterfly SVG in SocialIcons.tsx
+  bluesky: { label: 'Bluesky', icon: Cloud, bg: '#1185FE', ring: 'rgba(17,133,254,0.35)' },
   google_business: { label: 'Google Business', icon: MapPin, bg: '#1A73E8', ring: 'rgba(26,115,232,0.35)' },
   google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B', ring: 'rgba(0,137,123,0.35)' },
 }
@@ -70,7 +74,7 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
 // image both in the common composer and in a platform's custom override.
 const IMAGE_REQUIRED_PLATFORMS = new Set(['instagram']);
 
-const ALL_PLATFORMS = ['linkedin', 'instagram', 'facebook', 'threads', 'google_business', 'google_chat'] as const;
+const ALL_PLATFORMS = ['linkedin', 'instagram', 'facebook', 'threads', 'bluesky', 'google_business', 'google_chat'] as const;
 
 // NOTE: This page now follows the site's shared shadcn theme tokens
 // (bg-background, bg-card, border-border, text-foreground, text-primary, etc.)
@@ -519,6 +523,38 @@ export default function ComposePage() {
           </div>
         );
 
+      case 'bluesky':
+        return (
+          <div className="border border-border rounded-lg overflow-hidden bg-background p-3.5">
+            <div className="flex gap-2.5">
+              <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-sm font-semibold text-muted-foreground shrink-0">
+                {previewInitial}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-sm font-semibold text-foreground truncate">{previewName}</span>
+                  <span className="text-xs text-muted-foreground shrink-0">· now</span>
+                </div>
+                <div className="text-sm text-foreground whitespace-pre-wrap break-words mt-0.5">
+                  {previewTextNode}
+                </div>
+                {hasPreviewMedia && (
+                  <img
+                    src={previewMedia[0]}
+                    alt="Post preview"
+                    className="w-full max-h-72 object-cover rounded-lg mt-2.5 border border-border"
+                  />
+                )}
+                <div className="flex items-center gap-8 mt-3 text-muted-foreground">
+                  <MessageCircle className="w-[18px] h-[18px]" />
+                  <Repeat2 className="w-[18px] h-[18px]" />
+                  <Heart className="w-[18px] h-[18px]" />
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
       case 'google_business':
         return (
           <div className="border border-border rounded-lg overflow-hidden bg-background">
@@ -663,7 +699,7 @@ export default function ComposePage() {
                 <textarea
                   value={internalNotes}
                   onChange={(e) => setInternalNotes(e.target.value)}
-                  placeholder="Internal note for your team — never sent to Facebook, Instagram, LinkedIn, Threads, Google Business, or Google Chat"
+                  placeholder="Internal note for your team — never sent to Facebook, Instagram, LinkedIn, Threads, Bluesky, Google Business, or Google Chat"
                   rows={2}
                   className="w-full text-sm px-3.5 py-2.5 border border-amber-300 bg-amber-50 rounded-lg outline-none focus:border-amber-500 placeholder:text-amber-700/40 resize-none"
                 />

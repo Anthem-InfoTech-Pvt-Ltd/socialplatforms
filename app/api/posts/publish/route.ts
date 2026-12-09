@@ -4,6 +4,10 @@ import { createServerSupabaseClient } from '@/lib/supabase/server'
 const INSTAGRAM_CAPTION_LIMIT = 2200
 const THREADS_CAPTION_LIMIT = 500
 const GOOGLE_BUSINESS_SUMMARY_LIMIT = 1500
+const BLUESKY_POST_LIMIT = 300 // graphemes (not bytes / UTF-16 length)
+const BLUESKY_MAX_IMAGE_BYTES = 976 * 1024 // Bluesky blob limit is ~1MB per image
+const BLUESKY_MAX_IMAGES = 4
+const BSKY = 'https://bsky.social'
 
 // Helper function — Convert HTML to plain text
 function htmlToPlainText(html: string): string {
@@ -48,6 +52,36 @@ function truncateCaption(text: string, limit: number, platform: string): string 
   if (text.length <= limit) return text
   console.warn(`${platform} caption too long (${text.length} chars) — truncating to ${limit}`)
   return text.slice(0, limit - 1) + '…'
+}
+
+// Bluesky counts graphemes (so an emoji = 1), not UTF-16 length like the
+// other platforms above, so it needs its own truncation helper.
+function truncateGraphemes(text: string, limit: number, platform: string): string {
+  const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+  const graphemes = [...seg.segment(text)].map((s) => s.segment)
+  if (graphemes.length <= limit) return text
+  console.warn(`${platform} post too long (${graphemes.length} graphemes) — truncating to ${limit}`)
+  return graphemes.slice(0, limit - 1).join('') + '…'
+}
+
+// Bluesky doesn't auto-link URLs. They must be declared as "facets" using
+// UTF-8 BYTE offsets, otherwise links show up as plain, non-clickable text.
+function buildBlueskyFacets(text: string) {
+  const encoder = new TextEncoder()
+  const facets: any[] = []
+  const urlRegex = /https?:\/\/[^\s)]+/g
+  let match: RegExpExecArray | null
+
+  while ((match = urlRegex.exec(text)) !== null) {
+    const uri = match[0].replace(/[.,;!?]+$/, '')
+    const byteStart = encoder.encode(text.slice(0, match.index)).length
+    const byteEnd = byteStart + encoder.encode(uri).length
+    facets.push({
+      index: { byteStart, byteEnd },
+      features: [{ $type: 'app.bsky.richtext.facet#link', uri }],
+    })
+  }
+  return facets
 }
 
 // Google's access tokens only last ~1 hour, unlike Meta's ~60-day tokens.
@@ -425,6 +459,108 @@ export async function POST(request: Request) {
         }
 
         platformPostId = publishData.id
+      }
+
+      // ==========================
+      // BLUESKY
+      // ==========================
+      if (account.platform === 'bluesky') {
+        // Step 1: fresh session on every publish. account_id holds the DID and
+        // access_token holds the app password (see /api/accounts/bluesky), so
+        // there is no short-lived token to store or refresh.
+        const sessionRes = await fetch(`${BSKY}/xrpc/com.atproto.server.createSession`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            identifier: account.account_id,
+            password: account.access_token,
+          }),
+        })
+        const session = await sessionRes.json()
+
+        if (!sessionRes.ok || !session.accessJwt) {
+          throw new Error(
+            session.message || 'Bluesky login failed — reconnect the account with a new app password'
+          )
+        }
+
+        const bskyText = truncateGraphemes(plainText, BLUESKY_POST_LIMIT, 'Bluesky')
+
+        const record: Record<string, any> = {
+          $type: 'app.bsky.feed.post',
+          text: bskyText,
+          createdAt: new Date().toISOString(),
+          langs: ['en'],
+        }
+
+        const facets = buildBlueskyFacets(bskyText)
+        if (facets.length > 0) {
+          record.facets = facets
+        }
+
+        // Step 2: upload images as blobs (Bluesky allows up to 4 per post)
+        if (imageUrls.length > 0) {
+          const images: any[] = []
+
+          for (const url of imageUrls.slice(0, BLUESKY_MAX_IMAGES)) {
+            const imgRes = await fetch(url)
+            const buf = await imgRes.arrayBuffer()
+            const mime = imgRes.headers.get('content-type') || 'image/jpeg'
+
+            if (buf.byteLength > BLUESKY_MAX_IMAGE_BYTES) {
+              throw new Error('Bluesky images must be under ~976KB — use a smaller image')
+            }
+
+            const uploadRes = await fetch(`${BSKY}/xrpc/com.atproto.repo.uploadBlob`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${session.accessJwt}`,
+                'Content-Type': mime,
+              },
+              body: buf,
+            })
+            const uploadData = await uploadRes.json()
+
+            console.log(
+              'Bluesky blob upload result:',
+              JSON.stringify(uploadData, null, 2)
+            )
+
+            if (!uploadRes.ok || !uploadData.blob) {
+              throw new Error(uploadData.message || 'Bluesky image upload failed')
+            }
+
+            images.push({ alt: '', image: uploadData.blob })
+          }
+
+          record.embed = { $type: 'app.bsky.embed.images', images }
+        }
+
+        // Step 3: create the post record
+        const postRes = await fetch(`${BSKY}/xrpc/com.atproto.repo.createRecord`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.accessJwt}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            repo: session.did,
+            collection: 'app.bsky.feed.post',
+            record,
+          }),
+        })
+        const postData = await postRes.json()
+
+        console.log(
+          'Bluesky post result:',
+          JSON.stringify(postData, null, 2)
+        )
+
+        if (!postRes.ok || postData.error) {
+          throw new Error(postData.message || 'Bluesky publish failed')
+        }
+
+        platformPostId = postData.uri
       }
 
       // ==========================
