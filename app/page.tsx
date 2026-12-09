@@ -141,7 +141,7 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { title: 'Connect your accounts', desc: 'Authorize each platform securely and add as many accounts as you manage.' },
+  { title: 'Sign in', desc: 'Log in to your workspace, then authorize each platform securely and add as many accounts as you manage.' },
   { title: 'Write your post', desc: 'Type your own content or generate a draft with AI, then reuse saved texts.' },
   { title: 'Choose and customize', desc: 'Select the platforms and accounts, and tailor the text for each one if needed.' },
   { title: 'Publish and track', desc: 'Publish with one click, then follow every post in your history.' },
@@ -579,8 +579,9 @@ function Navbar() {
   const [active, setActive] = useState('');
   const [hovered, setHovered] = useState<string | null>(null);
 
-  const primaryHref = isAuthenticated ? '/dashboard' : '/register';
-  const primaryLabel = isAuthenticated ? 'Open dashboard' : 'Get started';
+  // Register is disabled for now: only login is available.
+  const primaryHref = isAuthenticated ? '/dashboard' : '/login';
+  const primaryLabel = isAuthenticated ? 'Open dashboard' : 'Sign in';
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -675,14 +676,6 @@ function Navbar() {
 
         {/* actions */}
         <div className="flex items-center gap-2">
-          {!isAuthenticated && (
-            <Link
-              href="/login"
-              className="hidden rounded-lg px-4 py-2 text-sm font-medium text-white/75 transition hover:text-white sm:block"
-            >
-              Sign in
-            </Link>
-          )}
           <Link
             href={primaryHref}
             className="group hidden items-center gap-2 rounded-lg bg-[#eaf3f9] px-4 py-2 text-sm font-semibold text-navy transition hover:bg-white sm:inline-flex"
@@ -724,15 +717,6 @@ function Navbar() {
                 </a>
               ))}
               <div className="mt-3 flex gap-2">
-                {!isAuthenticated && (
-                  <Link
-                    href="/login"
-                    onClick={() => setOpen(false)}
-                    className="flex-1 rounded-lg border border-white/20 py-3 text-center text-sm font-semibold"
-                  >
-                    Sign in
-                  </Link>
-                )}
                 <Link
                   href={primaryHref}
                   onClick={() => setOpen(false)}
@@ -753,17 +737,19 @@ function Navbar() {
 
 export default function Home() {
   const { isAuthenticated } = useAuth();
-  const primaryHref = isAuthenticated ? '/dashboard' : '/register';
-  const primaryLabel = isAuthenticated ? 'Open dashboard' : 'Get started free';
 
- const dockIcon = 'h-full w-full text-neutral-500';
+  // Register is disabled for now: only login is available.
+  const primaryHref = isAuthenticated ? '/dashboard' : '/login';
+  const primaryLabel = isAuthenticated ? 'Open dashboard' : 'Sign in';
+
+  const dockIcon = 'h-full w-full text-neutral-500';
   const dockItems = [
     { title: 'Home', icon: <HomeIcon className={dockIcon} />, href: '#home' },
     { title: 'Features', icon: <Layers className={dockIcon} />, href: '#features' },
     { title: 'Platforms', icon: <Sparkles className={dockIcon} />, href: '#platforms' },
     { title: 'How it works', icon: <Workflow className={dockIcon} />, href: '#how' },
     { title: 'History', icon: <History className={dockIcon} />, href: '#history' },
-    { title: 'Get started', icon: <Rocket className={dockIcon} />, href: primaryHref },
+    { title: isAuthenticated ? 'Dashboard' : 'Sign in', icon: <Rocket className={dockIcon} />, href: primaryHref },
   ];
 
   return (
@@ -834,7 +820,7 @@ export default function Home() {
                 href={primaryHref}
                 className="inline-flex items-center gap-3 rounded-lg bg-[#eaf3f9] px-6 py-4 text-sm font-semibold text-navy transition hover:bg-white"
               >
-                {isAuthenticated ? 'Open dashboard' : 'Explore SocialPosts'} <ArrowRight className="size-4" />
+                {isAuthenticated ? 'Open dashboard' : 'Sign in to continue'} <ArrowRight className="size-4" />
               </Link>
               <a href="#how" className="flex items-center gap-3 text-sm font-semibold">
                 <span className="flex size-9 items-center justify-center rounded-full border border-white/30">
@@ -947,7 +933,7 @@ export default function Home() {
 
       {/* how it works */}
       <Section id="how" tone="navy">
-        <SectionHead dark eyebrow="How it works" title="From first connection to published post in four steps" />
+        <SectionHead dark eyebrow="How it works" title="From sign in to published post in four steps" />
         <ol className="relative grid gap-6 md:grid-cols-4">
           <div className="absolute left-6 right-6 top-6 hidden h-px bg-white/15 md:block" />
           {STEPS.map((s, i) => (
@@ -1046,7 +1032,7 @@ export default function Home() {
           <h2 className="text-3xl font-bold tracking-tight md:text-5xl">
             Ready to simplify your <span className="text-brand">social media</span>?
           </h2>
-          <p className="mt-4 text-white/65">Connect your accounts, write once and publish everywhere with SocialPosts.</p>
+          <p className="mt-4 text-white/65">Sign in, connect your accounts, write once and publish everywhere with SocialPosts.</p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               href={primaryHref}
@@ -1054,11 +1040,6 @@ export default function Home() {
             >
               {primaryLabel} <ArrowRight className="size-4" />
             </Link>
-            {!isAuthenticated && (
-              <Link href="/login" className="rounded-lg border border-white/25 px-7 py-3.5 text-sm font-semibold hover:bg-white/5">
-                Sign in
-              </Link>
-            )}
           </div>
           <p className="mt-20 text-xs text-white/45">
             © {new Date().getFullYear()} Social Posts ·{' '}
