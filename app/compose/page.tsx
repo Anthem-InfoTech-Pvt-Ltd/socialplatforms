@@ -10,6 +10,7 @@ import { RichTextEditor } from '@/components/features/RichTextEditor';
 import { LocationPicker } from '@/components/features/LocationPicker';
 import { uploadPostImage } from '@/lib/supabase/storage';
 import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
+import { BlueskyIcon } from '@/components/features/BlueskyIcon';
 import {
   PlatformOverrideEditor,
   type PlatformOverrideValue,
@@ -40,7 +41,6 @@ import {
   MoreHorizontal,
   ArrowUpRight,
   Bot,
-  Cloud,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 
@@ -64,8 +64,7 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
   },
   linkedin: { label: 'LinkedIn', icon: LinkedinIcon, bg: '#0A66C2', ring: 'rgba(10,102,194,0.35)' },
   threads: { label: 'Threads', icon: AtSign, bg: '#2b2b2b', ring: 'rgba(0,0,0,0.3)' },
-  // TODO: swap Cloud for a dedicated Bluesky butterfly SVG in SocialIcons.tsx
-  bluesky: { label: 'Bluesky', icon: Cloud, bg: '#1185FE', ring: 'rgba(17,133,254,0.35)' },
+  bluesky: { label: 'Bluesky', icon: BlueskyIcon, bg: '#2b2b2b', ring: 'rgba(0,0,0,0.3)' },
   google_business: { label: 'Google Business', icon: MapPin, bg: '#1A73E8', ring: 'rgba(26,115,232,0.35)' },
   google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B', ring: 'rgba(0,137,123,0.35)' },
 }

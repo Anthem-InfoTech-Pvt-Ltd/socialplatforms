@@ -7,13 +7,13 @@ import { useAccounts } from '@/store/AccountsContext';
 import { Button } from '@/components/ui/button';
 import { SocialAccount } from '@/types';
 import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
+import { BlueskyIcon } from '@/components/features/BlueskyIcon';
 // TODO: replace these with dedicated brand SVGs in SocialIcons.tsx once you have them —
-// AtSign/Building2/MessageSquare/Cloud from lucide-react are just placeholders for now.
+// AtSign/Building2/MessageSquare from lucide-react are just placeholders for now.
 import {
   AtSign,
   Building2,
   MessageSquare,
-  Cloud,
   X,
   Eye,
   EyeOff,
@@ -33,7 +33,7 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
   },
   linkedin: { label: 'LinkedIn', icon: LinkedinIcon, bg: '#0A66C2' },
   threads: { label: 'Threads', icon: AtSign, bg: '#000000' },
-  bluesky: { label: 'Bluesky', icon: Cloud, bg: '#1185FE' },
+  bluesky: { label: 'Bluesky', icon: BlueskyIcon, bg: '#000000' },
   google_business: { label: 'Google Business Profile', icon: Building2, bg: '#4285F4' },
   google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B' },
 }
@@ -507,7 +507,7 @@ export default function AccountsPage() {
                   className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
                   style={{ background: platformMeta.bluesky.bg }}
                 >
-                  <Cloud className="w-5 h-5 text-white" />
+                  <BlueskyIcon className="w-6 h-6" />
                 </div>
                 <div>
                   <h3

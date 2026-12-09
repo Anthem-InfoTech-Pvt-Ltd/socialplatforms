@@ -10,8 +10,27 @@ import { analyticsService } from '@/services/analyticsService';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { AtSign, Building2, MessageSquare } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { PostContent } from '@/components/features/PostContent';
+import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
+import { BlueskyIcon } from '@/components/features/BlueskyIcon';
+
+// Same brand icons/colors used on the /accounts and /compose pages, so a
+// connected account shows its platform logo instead of just a first letter.
+const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; bg: string }> = {
+  facebook: { label: 'Facebook', icon: FacebookIcon, bg: '#1877F2' },
+  instagram: {
+    label: 'Instagram',
+    icon: InstagramIcon,
+    bg: 'radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285aeb 90%)',
+  },
+  linkedin: { label: 'LinkedIn', icon: LinkedinIcon, bg: '#0A66C2' },
+  threads: { label: 'Threads', icon: AtSign, bg: '#000000' },
+  bluesky: { label: 'Bluesky', icon: BlueskyIcon, bg: '#000000' },
+  google_business: { label: 'Google Business', icon: Building2, bg: '#4285F4' },
+  google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B' },
+};
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -159,31 +178,45 @@ export default function DashboardPage() {
             </div>
             {accounts.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {accounts.map((account) => (
-                  <div
-                    key={account.id}
-                    className="bg-card border border-border rounded-lg p-4"
-                  >
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
-                        <span className="text-xs font-semibold text-primary capitalize">
-                          {account.platform.charAt(0)}
-                        </span>
+                {accounts.map((account) => {
+                  const meta = platformMeta[account.platform];
+                  const Icon = meta?.icon;
+                  return (
+                    <div
+                      key={account.id}
+                      className="bg-card border border-border rounded-lg p-4"
+                    >
+                      <div className="flex items-center gap-3 mb-2">
+                        {Icon ? (
+                          <div
+                            className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+                            style={{ background: meta.bg }}
+                          >
+                            <Icon className="w-5 h-5 text-white" />
+                          </div>
+                        ) : (
+                          // Fallback for any platform without a logo yet
+                          <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center shrink-0">
+                            <span className="text-xs font-semibold text-primary capitalize">
+                              {account.platform.charAt(0)}
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-foreground text-sm truncate">
+                            {account.accountName}
+                          </p>
+                          <p className="text-xs text-muted-foreground capitalize">
+                            {account.platform.replace('_', ' ')}
+                          </p>
+                        </div>
                       </div>
-                      <div className="flex-1">
-                        <p className="font-semibold text-foreground text-sm">
-                          {account.accountName}
-                        </p>
-                        <p className="text-xs text-muted-foreground capitalize">
-                          {account.platform}
-                        </p>
+                      <div className="text-xs text-green-500 font-medium">
+                        ✓ Connected
                       </div>
                     </div>
-                    <div className="text-xs text-green-500 font-medium">
-                      ✓ Connected
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="bg-card border border-border rounded-lg p-8 text-center">
@@ -225,14 +258,35 @@ export default function DashboardPage() {
                       <div className="flex-1 min-w-0">
                         <PostContent content={post.content} className="text-foreground text-sm mb-3" />
                         <div className="flex flex-wrap gap-2">
-                          {post.platforms.map((platform) => (
-                            <span
-                              key={platform}
-                              className="inline-block text-xs px-2 py-1 bg-primary/10 text-primary rounded capitalize"
-                            >
-                              {platform}
-                            </span>
-                          ))}
+                          {post.platforms.map((platform) => {
+                            const meta = platformMeta[platform];
+                            const Icon = meta?.icon;
+                            // Fallback for any platform without a logo yet
+                            if (!meta || !Icon) {
+                              return (
+                                <span
+                                  key={platform}
+                                  className="inline-block text-xs px-2 py-1 bg-primary/10 text-primary rounded capitalize"
+                                >
+                                  {platform.replace('_', ' ')}
+                                </span>
+                              );
+                            }
+                            return (
+                              <span
+                                key={platform}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium pl-1 pr-2.5 py-1 bg-muted/40 border border-border text-foreground rounded-full"
+                              >
+                                <span
+                                  className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 overflow-hidden"
+                                  style={{ background: meta.bg }}
+                                >
+                                  <Icon className="w-3 h-3 text-white" />
+                                </span>
+                                {meta.label}
+                              </span>
+                            );
+                          })}
                         </div>
                       </div>
                     </div>
