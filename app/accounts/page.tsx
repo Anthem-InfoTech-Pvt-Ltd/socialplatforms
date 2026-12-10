@@ -8,6 +8,10 @@ import { Button } from '@/components/ui/button';
 import { SocialAccount } from '@/types';
 import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
 import { BlueskyIcon } from '@/components/features/BlueskyIcon';
+import { DevtoIcon } from '@/components/features/DevtoIcon';
+import { MastodonIcon } from '@/components/features/MastodonIcon';
+import { HashnodeIcon } from '@/components/features/HashnodeIcon';
+import { ConnectAccountModal } from '@/components/features/ConnectAccountModal';
 // TODO: replace these with dedicated brand SVGs in SocialIcons.tsx once you have them —
 // AtSign/Building2/MessageSquare from lucide-react are just placeholders for now.
 import {
@@ -34,6 +38,9 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
   linkedin: { label: 'LinkedIn', icon: LinkedinIcon, bg: '#0A66C2' },
   threads: { label: 'Threads', icon: AtSign, bg: '#000000' },
   bluesky: { label: 'Bluesky', icon: BlueskyIcon, bg: '#000000' },
+  devto: { label: 'Dev.to', icon: DevtoIcon, bg: '#0A0A0A' },
+  mastodon: { label: 'Mastodon', icon: MastodonIcon, bg: '#6364FF' },
+  hashnode: { label: 'Hashnode', icon: HashnodeIcon, bg: '#2962FF' },
   google_business: { label: 'Google Business Profile', icon: Building2, bg: '#4285F4' },
   google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B' },
 }
@@ -66,12 +73,49 @@ export default function AccountsPage() {
   const [bskyError, setBskyError] = useState('');
   const [showBskyPassword, setShowBskyPassword] = useState(false);
 
+  // Dev.to connect popup — just an API key
+  const [showDevtoForm, setShowDevtoForm] = useState(false);
+  const [devtoKey, setDevtoKey] = useState('');
+  const [savingDevto, setSavingDevto] = useState(false);
+  const [devtoError, setDevtoError] = useState('');
+
+  // Mastodon connect popup — server + access token
+  const [showMastodonForm, setShowMastodonForm] = useState(false);
+  const [mastoServer, setMastoServer] = useState('mastodon.social');
+  const [mastoToken, setMastoToken] = useState('');
+  const [savingMasto, setSavingMasto] = useState(false);
+  const [mastoError, setMastoError] = useState('');
+
+  // Hashnode connect popup — just a Personal Access Token
+  const [showHashnodeForm, setShowHashnodeForm] = useState(false);
+  const [hashnodeToken, setHashnodeToken] = useState('');
+  const [savingHashnode, setSavingHashnode] = useState(false);
+  const [hashnodeError, setHashnodeError] = useState('');
+
   const closeBlueskyModal = () => {
     setShowBlueskyForm(false);
     setBskyHandle('');
     setBskyAppPassword('');
     setBskyError('');
     setShowBskyPassword(false);
+  };
+
+  const closeDevtoModal = () => {
+    setShowDevtoForm(false);
+    setDevtoKey('');
+    setDevtoError('');
+  };
+
+  const closeMastodonModal = () => {
+    setShowMastodonForm(false);
+    setMastoToken('');
+    setMastoError('');
+  };
+
+  const closeHashnodeModal = () => {
+    setShowHashnodeForm(false);
+    setHashnodeToken('');
+    setHashnodeError('');
   };
 
   useEffect(() => {
@@ -103,14 +147,66 @@ export default function AccountsPage() {
   }, [showBlueskyForm, savingBluesky]);
 
   const handleConnect = (
-    platform: 'facebook' | 'instagram' | 'linkedin' | 'threads' | 'bluesky' | 'google_business' | 'google_chat'
+    platform:
+      | 'facebook'
+      | 'instagram'
+      | 'linkedin'
+      | 'threads'
+      | 'bluesky'
+      | 'devto'
+      | 'mastodon'
+      | 'hashnode'
+      | 'google_business'
+      | 'google_chat'
   ) => {
+    // Hashnode has no OAuth flow — it uses a Personal Access Token, so open
+    // the popup instead of redirecting anywhere.
+    if (platform === 'hashnode') {
+      setShowHashnodeForm(true);
+      setHashnodeError('');
+      setShowBlueskyForm(false);
+      setShowDevtoForm(false);
+      setShowMastodonForm(false);
+      setShowChatForm(false);
+      setError('');
+      setSuccess('');
+      return;
+    }
+
+    // Dev.to has no OAuth flow — it uses an API key, so open the popup
+    // instead of redirecting anywhere.
+    if (platform === 'devto') {
+      setShowDevtoForm(true);
+      setDevtoError('');
+      setShowBlueskyForm(false);
+      setShowMastodonForm(false);
+      setShowChatForm(false);
+      setError('');
+      setSuccess('');
+      return;
+    }
+
+    // Mastodon has no central OAuth app here — it uses the user's own server
+    // + access token, so open the popup instead of redirecting anywhere.
+    if (platform === 'mastodon') {
+      setShowMastodonForm(true);
+      setMastoError('');
+      setShowBlueskyForm(false);
+      setShowDevtoForm(false);
+      setShowChatForm(false);
+      setError('');
+      setSuccess('');
+      return;
+    }
+
     // Bluesky has no OAuth flow here — it uses a handle + app password, so
     // open the inline form instead of redirecting anywhere.
     if (platform === 'bluesky') {
       setShowBlueskyForm(true);
       setBskyError('');
       setShowChatForm(false);
+      setShowDevtoForm(false);
+      setShowMastodonForm(false);
       setError('');
       setSuccess('');
       return;
@@ -121,6 +217,8 @@ export default function AccountsPage() {
     if (platform === 'google_chat') {
       setShowChatForm(true);
       setShowBlueskyForm(false);
+      setShowDevtoForm(false);
+      setShowMastodonForm(false);
       setError('');
       setSuccess('');
       return;
@@ -240,6 +338,121 @@ export default function AccountsPage() {
     }
   };
 
+  const handleSaveDevto = async () => {
+    if (!user) return;
+    if (!devtoKey.trim()) {
+      setDevtoError('Please paste your Dev.to API key');
+      return;
+    }
+
+    try {
+      setSavingDevto(true);
+      setDevtoError('');
+      setError('');
+      setSuccess('');
+
+      const res = await fetch('/api/accounts/devto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: devtoKey.trim() }),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to connect Dev.to');
+      }
+
+      closeDevtoModal();
+      setSuccess(`Dev.to account @${data.handle} connected successfully`);
+      await loadAccounts(user.id);
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      // Show the error inside the popup, where the user is looking
+      setDevtoError(err instanceof Error ? err.message : 'Failed to connect Dev.to');
+    } finally {
+      setSavingDevto(false);
+    }
+  };
+
+  const handleSaveMastodon = async () => {
+    if (!user) return;
+    if (!mastoServer.trim() || !mastoToken.trim()) {
+      setMastoError('Please enter your server and access token');
+      return;
+    }
+
+    try {
+      setSavingMasto(true);
+      setMastoError('');
+      setError('');
+      setSuccess('');
+
+      const res = await fetch('/api/accounts/mastodon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          server: mastoServer.trim(),
+          accessToken: mastoToken.trim(),
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to connect Mastodon');
+      }
+
+      closeMastodonModal();
+      setSuccess(`Mastodon account ${data.handle} connected successfully`);
+      await loadAccounts(user.id);
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      // Show the error inside the popup, where the user is looking
+      setMastoError(err instanceof Error ? err.message : 'Failed to connect Mastodon');
+    } finally {
+      setSavingMasto(false);
+    }
+  };
+
+  const handleSaveHashnode = async () => {
+    if (!user) return;
+    if (!hashnodeToken.trim()) {
+      setHashnodeError('Please paste your Hashnode Personal Access Token');
+      return;
+    }
+
+    try {
+      setSavingHashnode(true);
+      setHashnodeError('');
+      setError('');
+      setSuccess('');
+
+      const res = await fetch('/api/accounts/hashnode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: hashnodeToken.trim() }),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to connect Hashnode');
+      }
+
+      closeHashnodeModal();
+      setSuccess(
+        `Hashnode connected: ${data.count} blog${data.count === 1 ? '' : 's'} added for @${data.handle}`
+      );
+      // Connected, but a blog without a Pro plan can't publish — say so right away
+      if (data.warning) setError(data.warning);
+      await loadAccounts(user.id);
+      setTimeout(() => setSuccess(''), 4000);
+    } catch (err) {
+      // Show the error inside the popup, where the user is looking
+      setHashnodeError(err instanceof Error ? err.message : 'Failed to connect Hashnode');
+    } finally {
+      setSavingHashnode(false);
+    }
+  };
+
   const handleDisconnect = async (accountId: string) => {
     if (!confirm('Are you sure you want to disconnect this account?')) return;
 
@@ -269,12 +482,26 @@ export default function AccountsPage() {
     return null;
   }
 
-  const platforms: Array<'facebook' | 'instagram' | 'linkedin' | 'threads' | 'bluesky' | 'google_business' | 'google_chat'> = [
+  const platforms: Array<
+    | 'facebook'
+    | 'instagram'
+    | 'linkedin'
+    | 'threads'
+    | 'bluesky'
+    | 'devto'
+    | 'mastodon'
+    | 'hashnode'
+    | 'google_business'
+    | 'google_chat'
+  > = [
     'facebook',
     'instagram',
     'linkedin',
     'threads',
     'bluesky',
+    'mastodon',
+    'devto',
+    'hashnode',
     'google_business',
     'google_chat',
   ];
@@ -666,6 +893,124 @@ export default function AccountsPage() {
           </div>
         </div>
       )}
+
+      {/* ===== Dev.to connect modal ===== */}
+      <ConnectAccountModal
+        open={showDevtoForm}
+        onClose={closeDevtoModal}
+        onSubmit={handleSaveDevto}
+        saving={savingDevto}
+        error={devtoError}
+        title="Connect Dev.to"
+        subtitle="Publish articles to your Dev.to profile"
+        icon={<DevtoIcon className="w-7 h-7 text-white" />}
+        iconBg={platformMeta.devto.bg}
+        fields={[
+          {
+            id: 'devto-api-key',
+            label: 'API key',
+            value: devtoKey,
+            onChange: setDevtoKey,
+            placeholder: 'Paste your Dev.to API key',
+            secret: true,
+            mono: true,
+            autoFocus: true,
+            helper: 'The first line of each post becomes the article title.',
+          },
+        ]}
+        stepsTitle="Don't have an API key?"
+        steps={[
+          'Open Dev.to → Settings → Extensions',
+          'Scroll to "DEV Community API Keys"',
+          'Add a description and click Generate API Key, then paste it above',
+        ]}
+        helpLink={{
+          href: 'https://dev.to/settings/extensions',
+          label: 'Open Dev.to extensions settings',
+        }}
+        securityNote="This key can publish on your behalf. You can revoke it anytime from the same Dev.to settings page."
+        submitLabel="Connect Dev.to"
+      />
+
+      {/* ===== Mastodon connect modal ===== */}
+      <ConnectAccountModal
+        open={showMastodonForm}
+        onClose={closeMastodonModal}
+        onSubmit={handleSaveMastodon}
+        saving={savingMasto}
+        error={mastoError}
+        title="Connect Mastodon"
+        subtitle="Post to your Mastodon account"
+        icon={<MastodonIcon className="w-7 h-7 text-white" />}
+        iconBg={platformMeta.mastodon.bg}
+        fields={[
+          {
+            id: 'mastodon-server',
+            label: 'Server',
+            value: mastoServer,
+            onChange: setMastoServer,
+            placeholder: 'mastodon.social',
+            prefix: 'https://',
+            autoFocus: true,
+            helper: 'The server where your account lives. Domain only.',
+          },
+          {
+            id: 'mastodon-token',
+            label: 'Access token',
+            value: mastoToken,
+            onChange: setMastoToken,
+            placeholder: 'Paste your access token',
+            secret: true,
+            mono: true,
+          },
+        ]}
+        stepsTitle="How to get an access token"
+        steps={[
+          'Open Preferences → Development → New application',
+          'Untick the default scopes, then tick only read:accounts, write:statuses and write:media',
+          'Submit, open the app, and copy "Your access token"',
+        ]}
+        securityNote="Use a token with only the three scopes above. You can delete the app anytime from Development settings to revoke access."
+        submitLabel="Connect Mastodon"
+      />
+
+      {/* ===== Hashnode connect modal ===== */}
+      <ConnectAccountModal
+        open={showHashnodeForm}
+        onClose={closeHashnodeModal}
+        onSubmit={handleSaveHashnode}
+        saving={savingHashnode}
+        error={hashnodeError}
+        title="Connect Hashnode"
+        subtitle="Publish articles to your Hashnode blog"
+        icon={<HashnodeIcon className="w-7 h-7 text-white" />}
+        iconBg={platformMeta.hashnode.bg}
+        fields={[
+          {
+            id: 'hashnode-token',
+            label: 'Personal access token',
+            value: hashnodeToken,
+            onChange: setHashnodeToken,
+            placeholder: 'Paste your Hashnode token',
+            secret: true,
+            mono: true,
+            autoFocus: true,
+            helper: 'Every blog on your account is added. The first line of each post becomes the article title.',
+          },
+        ]}
+        stepsTitle="How to get a token"
+        steps={[
+          'Open Hashnode → Account settings → Developer',
+          'Click Generate New Token and copy it',
+          'Note: the Hashnode API needs a Pro plan on each blog (blog dashboard → Billing)',
+        ]}
+        helpLink={{
+          href: 'https://hashnode.com/settings/developer',
+          label: 'Open Hashnode developer settings',
+        }}
+        securityNote="This token can publish on your behalf. You can revoke it anytime from the same Hashnode settings page."
+        submitLabel="Connect Hashnode"
+      />
     </div>
   );
 }

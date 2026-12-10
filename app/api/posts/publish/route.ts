@@ -1,5 +1,7 @@
 // app/api/posts/publish/route.ts
 import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { publishToDevto } from '@/lib/social/devto'
+import { publishToMastodon } from '@/lib/social/mastodon'
 
 const INSTAGRAM_CAPTION_LIMIT = 2200
 const THREADS_CAPTION_LIMIT = 500
@@ -561,6 +563,37 @@ export async function POST(request: Request) {
         }
 
         platformPostId = postData.uri
+      }
+
+
+            // ==========================
+      // DEV.TO
+      // ==========================
+      if (account.platform === 'devto') {
+        const article = await publishToDevto({
+          apiKey: account.access_token,
+          plainText,
+          imageUrls,
+        })
+
+        console.log('Dev.to article result:', article)
+        platformPostId = article.id
+      }
+
+      // ==========================
+      // MASTODON
+      // ==========================
+      if (account.platform === 'mastodon') {
+        const status = await publishToMastodon({
+          accountId: account.account_id,
+          token: account.access_token,
+          text: plainText,
+          imageUrls,
+          idempotencyKey: `${postId}-${account.id}`,
+        })
+
+        console.log('Mastodon status result:', status)
+        platformPostId = status.id
       }
 
       // ==========================

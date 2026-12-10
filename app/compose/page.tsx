@@ -11,6 +11,11 @@ import { LocationPicker } from '@/components/features/LocationPicker';
 import { uploadPostImage } from '@/lib/supabase/storage';
 import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
 import { BlueskyIcon } from '@/components/features/BlueskyIcon';
+import { DevtoIcon } from '@/components/features/DevtoIcon';
+import { MastodonIcon } from '@/components/features/MastodonIcon';
+import { HashnodeIcon } from '@/components/features/HashnodeIcon';
+import { splitDevtoTitleAndBody, extractDevtoTags } from '@/lib/social/devto';
+import { splitHashnodeTitleAndBody, extractHashnodeTags } from '@/lib/social/hashnode';
 import {
   PlatformOverrideEditor,
   type PlatformOverrideValue,
@@ -50,6 +55,9 @@ const platformLimits: Record<string, number> = {
   linkedin: 1000,
   threads: 500,
   bluesky: 300,
+  mastodon: 500,
+  devto: 5000,
+  hashnode: 5000,
   google_business: 1500,
   google_chat: 4096,
 }
@@ -65,6 +73,9 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
   linkedin: { label: 'LinkedIn', icon: LinkedinIcon, bg: '#0A66C2', ring: 'rgba(10,102,194,0.35)' },
   threads: { label: 'Threads', icon: AtSign, bg: '#2b2b2b', ring: 'rgba(0,0,0,0.3)' },
   bluesky: { label: 'Bluesky', icon: BlueskyIcon, bg: '#2b2b2b', ring: 'rgba(0,0,0,0.3)' },
+  mastodon: { label: 'Mastodon', icon: MastodonIcon, bg: '#6364FF', ring: 'rgba(99,100,255,0.35)' },
+  devto: { label: 'Dev.to', icon: DevtoIcon, bg: '#0A0A0A', ring: 'rgba(10,10,10,0.3)' },
+  hashnode: { label: 'Hashnode', icon: HashnodeIcon, bg: '#2962FF', ring: 'rgba(41,98,255,0.35)' },
   google_business: { label: 'Google Business', icon: MapPin, bg: '#1A73E8', ring: 'rgba(26,115,232,0.35)' },
   google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B', ring: 'rgba(0,137,123,0.35)' },
 }
@@ -73,7 +84,18 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
 // image both in the common composer and in a platform's custom override.
 const IMAGE_REQUIRED_PLATFORMS = new Set(['instagram']);
 
-const ALL_PLATFORMS = ['linkedin', 'instagram', 'facebook', 'threads', 'bluesky', 'google_business', 'google_chat'] as const;
+const ALL_PLATFORMS = [
+  'linkedin',
+  'instagram',
+  'facebook',
+  'threads',
+  'bluesky',
+  'mastodon',
+  'devto',
+  'hashnode',
+  'google_business',
+  'google_chat',
+] as const;
 
 // NOTE: This page now follows the site's shared shadcn theme tokens
 // (bg-background, bg-card, border-border, text-foreground, text-primary, etc.)
@@ -117,8 +139,13 @@ export default function ComposePage() {
   const [platformOverrides, setPlatformOverrides] = useState<Record<string, PlatformOverrideValue>>({});
   const [overrideModalPlatform, setOverrideModalPlatform] = useState<string | null>(null);
 
-  const activeLimit = selectedPlatforms.length > 0
-    ? Math.min(...selectedPlatforms.map(p => platformLimits[p] ?? 3000))
+  // The common post's character limit only has to satisfy platforms that are
+  // actually publishing the common post. A platform with its own custom
+  // version (e.g. a short Bluesky post) is checked separately in its editor,
+  // so it shouldn't squeeze every other platform down to its limit.
+  const commonPlatforms = selectedPlatforms.filter((p) => !platformOverrides[p]);
+  const activeLimit = commonPlatforms.length > 0
+    ? Math.min(...commonPlatforms.map((p) => platformLimits[p] ?? 3000))
     : 3000;
 
   useEffect(() => {
@@ -418,6 +445,16 @@ export default function ComposePage() {
     ? previewText
     : <span className="text-muted-foreground/70">Your post will appear here...</span>;
 
+  // Dev.to publishes an article: the first line becomes the title and
+  // #hashtags become tags. Same helpers as the publish route, so the preview
+  // shows exactly what will be posted.
+  const devtoParts = splitDevtoTitleAndBody(previewText);
+  const devtoTags = extractDevtoTags(previewText);
+
+  // Hashnode works the same way: first line = title, #hashtags = tags.
+  const hashnodeParts = splitHashnodeTitleAndBody(previewText);
+  const hashnodeTags = extractHashnodeTags(previewText);
+
   // Each platform renders its post very differently in real life, so the
   // preview mirrors that instead of showing one generic feed-card for
   // everything — makes it obvious what will actually change per platform.
@@ -549,6 +586,125 @@ export default function ComposePage() {
                   <Repeat2 className="w-[18px] h-[18px]" />
                   <Heart className="w-[18px] h-[18px]" />
                 </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'mastodon':
+        return (
+          <div className="border border-border rounded-lg overflow-hidden bg-background p-3.5">
+            <div className="flex gap-2.5">
+              <div className="w-10 h-10 rounded-lg bg-[#6364FF]/15 flex items-center justify-center text-sm font-semibold text-[#6364FF] shrink-0">
+                {previewInitial}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-semibold text-foreground truncate">{previewName}</div>
+                <div className="text-xs text-muted-foreground">Just now · Public</div>
+                <div className="text-sm text-foreground whitespace-pre-wrap break-words mt-2">
+                  {previewTextNode}
+                </div>
+                {hasPreviewMedia && (
+                  <img
+                    src={previewMedia[0]}
+                    alt="Post preview"
+                    className="w-full max-h-72 object-cover rounded-lg mt-2.5 border border-border"
+                  />
+                )}
+                <div className="flex items-center gap-8 mt-3 text-muted-foreground">
+                  <MessageCircle className="w-[18px] h-[18px]" />
+                  <Repeat2 className="w-[18px] h-[18px]" />
+                  <Heart className="w-[18px] h-[18px]" />
+                  <Bookmark className="w-[18px] h-[18px]" />
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'devto':
+        return (
+          <div className="border border-border rounded-lg overflow-hidden bg-background">
+            {hasPreviewMedia && (
+              <img src={previewMedia[0]} alt="Post preview" className="w-full max-h-56 object-cover" />
+            )}
+            <div className="p-3.5">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-semibold text-muted-foreground shrink-0">
+                  {previewInitial}
+                </div>
+                <div className="text-xs text-muted-foreground truncate">{previewName} • Just now</div>
+              </div>
+              <h3 className="text-lg font-bold text-foreground leading-snug break-words">
+                {devtoParts.title || (
+                  <span className="text-muted-foreground/70">Your title goes on the first line</span>
+                )}
+              </h3>
+              {devtoTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {devtoTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="text-xs text-muted-foreground border border-border rounded-md px-1.5 py-0.5"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {devtoParts.body && (
+                <div className="text-sm text-foreground whitespace-pre-wrap break-words mt-3">
+                  {devtoParts.body}
+                </div>
+              )}
+              <div className="flex items-center gap-5 mt-3 pt-3 border-t border-border text-muted-foreground">
+                <Heart className="w-[18px] h-[18px]" />
+                <MessageCircle className="w-[18px] h-[18px]" />
+                <Bookmark className="w-[18px] h-[18px] ml-auto" />
+              </div>
+            </div>
+          </div>
+        );
+
+      case 'hashnode':
+        return (
+          <div className="border border-border rounded-lg overflow-hidden bg-background">
+            {hasPreviewMedia && (
+              <img src={previewMedia[0]} alt="Post preview" className="w-full max-h-56 object-cover" />
+            )}
+            <div className="p-3.5">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-8 h-8 rounded-full bg-[#2962FF]/15 flex items-center justify-center text-xs font-semibold text-[#2962FF] shrink-0">
+                  {previewInitial}
+                </div>
+                <div className="text-xs text-muted-foreground truncate">{previewName} • Just now</div>
+              </div>
+              <h3 className="text-xl font-bold text-foreground leading-snug break-words">
+                {hashnodeParts.title || (
+                  <span className="text-muted-foreground/70">Your title goes on the first line</span>
+                )}
+              </h3>
+              {hashnodeTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {hashnodeTags.map((tag) => (
+                    <span
+                      key={tag.slug}
+                      className="text-xs text-[#2962FF] bg-[#2962FF]/10 rounded-full px-2 py-0.5"
+                    >
+                      {tag.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {hashnodeParts.body && (
+                <div className="text-sm text-foreground whitespace-pre-wrap break-words mt-3">
+                  {hashnodeParts.body}
+                </div>
+              )}
+              <div className="flex items-center gap-5 mt-3 pt-3 border-t border-border text-muted-foreground">
+                <Heart className="w-[18px] h-[18px]" />
+                <MessageCircle className="w-[18px] h-[18px]" />
+                <Bookmark className="w-[18px] h-[18px] ml-auto" />
               </div>
             </div>
           </div>
@@ -698,7 +854,7 @@ export default function ComposePage() {
                 <textarea
                   value={internalNotes}
                   onChange={(e) => setInternalNotes(e.target.value)}
-                  placeholder="Internal note for your team — never sent to Facebook, Instagram, LinkedIn, Threads, Bluesky, Google Business, or Google Chat"
+                  placeholder="Internal note for your team — never sent to Facebook, Instagram, LinkedIn, Threads, Bluesky, Mastodon, Dev.to, Hashnode, Google Business, or Google Chat"
                   rows={2}
                   className="w-full text-sm px-3.5 py-2.5 border border-amber-300 bg-amber-50 rounded-lg outline-none focus:border-amber-500 placeholder:text-amber-700/40 resize-none"
                 />
@@ -725,7 +881,7 @@ export default function ComposePage() {
               {selectedPlatforms.length > 0 && (
                 <p className="text-xs text-muted-foreground">
                   Limit: {activeLimit.toLocaleString()} characters
-                  {selectedPlatforms.length > 1 && ` — lowest across your selected platforms`}
+                  {commonPlatforms.length > 1 && ` — lowest across your selected platforms`}
                   {Object.keys(platformOverrides).length > 0 && (
                     <>
                       {' '}— this is the common post; {Object.keys(platformOverrides).length} platform
