@@ -15,6 +15,9 @@ import { AppShell } from '@/components/layout/AppShell';
 import { PostContent } from '@/components/features/PostContent';
 import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
 import { BlueskyIcon } from '@/components/features/BlueskyIcon';
+import { DevtoIcon } from '@/components/features/DevtoIcon';
+import { MastodonIcon } from '@/components/features/MastodonIcon';
+import { HashnodeIcon } from '@/components/features/HashnodeIcon';
 
 // Same brand icons/colors used on the /accounts and /compose pages, so a
 // connected account shows its platform logo instead of just a first letter.
@@ -28,6 +31,9 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
   linkedin: { label: 'LinkedIn', icon: LinkedinIcon, bg: '#0A66C2' },
   threads: { label: 'Threads', icon: AtSign, bg: '#000000' },
   bluesky: { label: 'Bluesky', icon: BlueskyIcon, bg: '#000000' },
+  mastodon: { label: 'Mastodon', icon: MastodonIcon, bg: '#6364FF' },
+  devto: { label: 'Dev.to', icon: DevtoIcon, bg: '#0A0A0A' },
+  hashnode: { label: 'Hashnode', icon: HashnodeIcon, bg: '#2962FF' },
   google_business: { label: 'Google Business', icon: Building2, bg: '#4285F4' },
   google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B' },
 };
@@ -207,7 +213,7 @@ export default function DashboardPage() {
                             {account.accountName}
                           </p>
                           <p className="text-xs text-muted-foreground capitalize">
-                            {account.platform.replace('_', ' ')}
+                            {meta?.label ?? account.platform.replace('_', ' ')}
                           </p>
                         </div>
                       </div>
