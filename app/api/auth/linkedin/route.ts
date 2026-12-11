@@ -4,7 +4,8 @@ export async function GET() {
     response_type: 'code',
     client_id: process.env.LINKEDIN_CLIENT_ID!,
     redirect_uri: `${process.env.NEXTAUTH_URL}/api/auth/linkedin/callback`,
-    scope: 'openid profile w_member_social',
+    // openid/profile hata diye: us product ka access is app ko nahi hai
+    scope: 'w_member_social w_organization_social r_organization_social rw_organization_admin',
   })
 
   return Response.redirect(

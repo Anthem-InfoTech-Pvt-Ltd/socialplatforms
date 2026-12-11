@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/store/AuthContext';
@@ -23,13 +23,57 @@ const NAV_LINKS = [
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
+// ---------------------------------------------------------------------------
+// Sidebar open/closed state, kept outside the component.
+//
+// Each page renders its own <AppShell>, so the Sidebar remounts on every page
+// change and a plain useState would reset to "collapsed" each time. The value
+// is stored in localStorage instead, so it survives page changes and reloads.
+//
+// Default (nothing stored yet) = collapsed. It only becomes expanded after the
+// user opens it, and stays that way until they close it.
+// ---------------------------------------------------------------------------
+const STORAGE_KEY = 'sidebar-collapsed';
+const listeners = new Set<() => void>();
+
+function subscribe(callback: () => void) {
+  listeners.add(callback);
+  // Keeps other open tabs in sync too
+  window.addEventListener('storage', callback);
+  return () => {
+    listeners.delete(callback);
+    window.removeEventListener('storage', callback);
+  };
+}
+
+function getSnapshot(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+// Server render always starts collapsed (the default)
+function getServerSnapshot(): boolean {
+  return true;
+}
+
+function setCollapsedStored(value: boolean) {
+  try {
+    localStorage.setItem(STORAGE_KEY, String(value));
+  } catch {
+    // storage blocked (private mode etc.) — ignore, state just won't persist
+  }
+  listeners.forEach((listener) => listener());
+}
+
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { logout } = useAuth();
 
-  // Collapsed (narrow, icons-only) by default.
-  const [collapsed, setCollapsed] = useState(true);
+  const collapsed = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const handleLogout = async () => {
     await logout();
@@ -85,7 +129,7 @@ export function Sidebar() {
       {/* Collapse/expand toggle — above Logout */}
       <div className="px-3 pt-3 border-t border-border shrink-0">
         <button
-          onClick={() => setCollapsed((prev) => !prev)}
+          onClick={() => setCollapsedStored(!collapsed)}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           className={`w-full flex items-center gap-3 py-2.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors ${
             collapsed ? 'justify-center px-0' : 'px-3'

@@ -350,8 +350,8 @@ export async function POST(request: Request) {
         if (!containerRes.ok || containerData.error) {
           throw new Error(
             containerData.error?.message
-              || containerData.error?.error_user_msg
-              || 'Instagram container creation failed'
+            || containerData.error?.error_user_msg
+            || 'Instagram container creation failed'
           )
         }
 
@@ -380,8 +380,8 @@ export async function POST(request: Request) {
         if (!publishRes.ok || publishData.error) {
           throw new Error(
             publishData.error?.message
-              || publishData.error?.error_user_msg
-              || 'Instagram publish failed'
+            || publishData.error?.error_user_msg
+            || 'Instagram publish failed'
           )
         }
 
@@ -566,7 +566,7 @@ export async function POST(request: Request) {
       }
 
 
-            // ==========================
+      // ==========================
       // DEV.TO
       // ==========================
       if (account.platform === 'devto') {
@@ -666,22 +666,22 @@ export async function POST(request: Request) {
         // image is present; fall back to a plain text message otherwise.
         const chatBody: Record<string, any> = imageUrls.length > 0
           ? {
-              cardsV2: [
-                {
-                  cardId: 'social-post',
-                  card: {
-                    sections: [
-                      {
-                        widgets: [
-                          { textParagraph: { text: plainText.replace(/\n/g, '<br>') } },
-                          { image: { imageUrl: imageUrls[0] } },
-                        ],
-                      },
-                    ],
-                  },
+            cardsV2: [
+              {
+                cardId: 'social-post',
+                card: {
+                  sections: [
+                    {
+                      widgets: [
+                        { textParagraph: { text: plainText.replace(/\n/g, '<br>') } },
+                        { image: { imageUrl: imageUrls[0] } },
+                      ],
+                    },
+                  ],
                 },
-              ],
-            }
+              },
+            ],
+          }
           : { text: plainText }
 
         const res = await fetch(account.access_token, {
@@ -710,7 +710,10 @@ export async function POST(request: Request) {
       // LINKEDIN
       // ==========================
       if (account.platform === 'linkedin') {
-        const authorUrn = `urn:li:person:${account.account_id}`
+        // Naye accounts mein poora URN stored hai; purane accounts mein sirf person id
+        const authorUrn = account.account_id.startsWith('urn:li:')
+          ? account.account_id
+          : `urn:li:person:${account.account_id}`
 
         // Unlike FB/IG, LinkedIn's UGC API can't take an image URL directly —
         // the image has to be registered as an asset, then its raw bytes
