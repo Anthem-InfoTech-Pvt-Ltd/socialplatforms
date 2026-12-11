@@ -5,23 +5,29 @@ import { useAuth } from '@/store/AuthContext';
 import { usePosts } from '@/store/PostsContext';
 import { useAccounts } from '@/store/AccountsContext';
 import { StatCard } from '@/components/features/StatCard';
-import { DashboardStats } from '@/types';
+import { DashboardStats, SocialAccount } from '@/types';
 import { analyticsService } from '@/services/analyticsService';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AtSign, Building2, MessageSquare } from 'lucide-react';
+import { AtSign, MessageCircleMore } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { PostContent } from '@/components/features/PostContent';
 import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
 import { BlueskyIcon } from '@/components/features/BlueskyIcon';
+import { GoogleBusinessIcon } from '@/components/features/GoogleBusinessIcon';
 import { DevtoIcon } from '@/components/features/DevtoIcon';
 import { MastodonIcon } from '@/components/features/MastodonIcon';
 import { HashnodeIcon } from '@/components/features/HashnodeIcon';
+import type { ComponentType } from 'react';
+
+// Any icon that accepts a className: works for lucide-react icons and for our
+// own SVG icons (LinkedIn, Bluesky, Dev.to, Hashnode...).
+type PlatformIcon = ComponentType<{ className?: string }>;
 
 // Same brand icons/colors used on the /accounts and /compose pages, so a
 // connected account shows its platform logo instead of just a first letter.
-const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; bg: string }> = {
+const platformMeta: Record<string, { label: string; icon: PlatformIcon; bg: string }> = {
   facebook: { label: 'Facebook', icon: FacebookIcon, bg: '#1877F2' },
   instagram: {
     label: 'Instagram',
@@ -34,8 +40,19 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
   mastodon: { label: 'Mastodon', icon: MastodonIcon, bg: '#6364FF' },
   devto: { label: 'Dev.to', icon: DevtoIcon, bg: '#0A0A0A' },
   hashnode: { label: 'Hashnode', icon: HashnodeIcon, bg: '#2962FF' },
-  google_business: { label: 'Google Business', icon: Building2, bg: '#4285F4' },
-  google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B' },
+  google_business: { label: 'Google Business', icon: GoogleBusinessIcon, bg: '#1E293B' },
+  google_chat: { label: 'Google Chat', icon: MessageCircleMore, bg: '#00897B' },
+};
+
+// Time an account was connected, as a number. Looks for the usual field names
+// so it keeps working whichever one your SocialAccount type uses.
+// Accounts with no date get 0 and end up at the bottom.
+const getConnectedTime = (account: SocialAccount): number => {
+  const raw = account as unknown as Record<string, unknown>;
+  const value = raw.createdAt ?? raw.connectedAt ?? raw.created_at;
+  if (!value) return 0;
+  const time = new Date(value as string).getTime();
+  return Number.isNaN(time) ? 0 : time;
 };
 
 export default function DashboardPage() {
@@ -110,6 +127,11 @@ export default function DashboardPage() {
   const scheduledPosts = posts.filter((p) => p.status === 'scheduled');
   const draftPosts = posts.filter((p) => p.status === 'draft');
 
+  // Newest connected account first
+  const sortedAccounts = [...accounts].sort(
+    (a, b) => getConnectedTime(b) - getConnectedTime(a)
+  );
+
   // Real week-over-week comparison for Published Posts trend — no hardcoded numbers.
   const now = new Date();
   const startOfThisWeek = new Date(now);
@@ -182,9 +204,9 @@ export default function DashboardPage() {
                 </Button>
               </Link>
             </div>
-            {accounts.length > 0 ? (
+            {sortedAccounts.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {accounts.map((account) => {
+                {sortedAccounts.map((account) => {
                   const meta = platformMeta[account.platform];
                   const Icon = meta?.icon;
                   return (

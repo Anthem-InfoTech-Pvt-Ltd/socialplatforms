@@ -10,12 +10,10 @@ import { RichTextEditor } from '@/components/features/RichTextEditor';
 import { LocationPicker } from '@/components/features/LocationPicker';
 import { uploadPostImage } from '@/lib/supabase/storage';
 import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
-import { BlueskyIcon } from '@/components/features/BlueskyIcon';
+import { GoogleBusinessIcon } from '@/components/features/GoogleBusinessIcon';
 import { DevtoIcon } from '@/components/features/DevtoIcon';
 import { MastodonIcon } from '@/components/features/MastodonIcon';
-import { HashnodeIcon } from '@/components/features/HashnodeIcon';
 import { splitDevtoTitleAndBody, extractDevtoTags } from '@/lib/social/devto';
-import { splitHashnodeTitleAndBody, extractHashnodeTags } from '@/lib/social/hashnode';
 import {
   PlatformOverrideEditor,
   type PlatformOverrideValue,
@@ -31,7 +29,7 @@ import {
   Loader2,
   AtSign,
   MapPin,
-  MessageSquare,
+  MessageCircleMore,
   Eye,
   ChevronDown,
   ChevronUp,
@@ -48,6 +46,14 @@ import {
   Bot,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { BlueskyIcon } from '@/components/features/BlueskyIcon';
+import { HashnodeIcon } from '@/components/features/HashnodeIcon';
+import { extractHashnodeTags, splitHashnodeTitleAndBody } from '@/lib/social/hashnode';
+import type { ComponentType } from 'react';
+
+// Any icon that accepts a className: works for lucide-react icons and for our
+// own SVG icons (LinkedIn, Bluesky, Dev.to, Hashnode...).
+type PlatformIcon = ComponentType<{ className?: string }>;
 
 const platformLimits: Record<string, number> = {
   facebook: 1000,
@@ -62,7 +68,7 @@ const platformLimits: Record<string, number> = {
   google_chat: 4096,
 }
 
-const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; bg: string; ring: string }> = {
+const platformMeta: Record<string, { label: string; icon: PlatformIcon; bg: string; ring: string }> = {
   facebook: { label: 'Facebook', icon: FacebookIcon, bg: '#1877F2', ring: 'rgba(24,119,242,0.35)' },
   instagram: {
     label: 'Instagram',
@@ -76,8 +82,8 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
   mastodon: { label: 'Mastodon', icon: MastodonIcon, bg: '#6364FF', ring: 'rgba(99,100,255,0.35)' },
   devto: { label: 'Dev.to', icon: DevtoIcon, bg: '#0A0A0A', ring: 'rgba(10,10,10,0.3)' },
   hashnode: { label: 'Hashnode', icon: HashnodeIcon, bg: '#2962FF', ring: 'rgba(41,98,255,0.35)' },
-  google_business: { label: 'Google Business', icon: MapPin, bg: '#1A73E8', ring: 'rgba(26,115,232,0.35)' },
-  google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B', ring: 'rgba(0,137,123,0.35)' },
+  google_business: { label: 'Google Business', icon: GoogleBusinessIcon, bg: '#1E293B', ring: 'rgba(0,0,0,0.3)' },
+  google_chat: { label: 'Google Chat', icon: MessageCircleMore, bg: '#00897B', ring: 'rgba(0,137,123,0.35)' },
 }
 
 // Platforms that reject a text-only post — used to require at least one

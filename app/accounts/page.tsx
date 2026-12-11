@@ -7,17 +7,15 @@ import { useAccounts } from '@/store/AccountsContext';
 import { Button } from '@/components/ui/button';
 import { SocialAccount } from '@/types';
 import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
-import { BlueskyIcon } from '@/components/features/BlueskyIcon';
+import { GoogleBusinessIcon } from '@/components/features/GoogleBusinessIcon';
 import { DevtoIcon } from '@/components/features/DevtoIcon';
 import { MastodonIcon } from '@/components/features/MastodonIcon';
-import { HashnodeIcon } from '@/components/features/HashnodeIcon';
 import { ConnectAccountModal } from '@/components/features/ConnectAccountModal';
 // TODO: replace these with dedicated brand SVGs in SocialIcons.tsx once you have them —
-// AtSign/Building2/MessageSquare from lucide-react are just placeholders for now.
+// AtSign/Building2/MessageCircleMore from lucide-react are just placeholders for now.
 import {
   AtSign,
-  Building2,
-  MessageSquare,
+  MessageCircleMore,
   X,
   Eye,
   EyeOff,
@@ -27,8 +25,15 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { BlueskyIcon } from '@/components/features/BlueskyIcon';
+import { HashnodeIcon } from '@/components/features/HashnodeIcon';
+import type { ComponentType } from 'react';
 
-const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; bg: string }> = {
+// Any icon that accepts a className: works for lucide-react icons and for our
+// own SVG icons (LinkedIn, Bluesky, Dev.to, Hashnode...).
+type PlatformIcon = ComponentType<{ className?: string }>;
+
+const platformMeta: Record<string, { label: string; icon: PlatformIcon; bg: string }> = {
   facebook: { label: 'Facebook', icon: FacebookIcon, bg: '#1877F2' },
   instagram: {
     label: 'Instagram',
@@ -41,9 +46,20 @@ const platformMeta: Record<string, { label: string; icon: typeof LinkedinIcon; b
   devto: { label: 'Dev.to', icon: DevtoIcon, bg: '#0A0A0A' },
   mastodon: { label: 'Mastodon', icon: MastodonIcon, bg: '#6364FF' },
   hashnode: { label: 'Hashnode', icon: HashnodeIcon, bg: '#2962FF' },
-  google_business: { label: 'Google Business Profile', icon: Building2, bg: '#4285F4' },
-  google_chat: { label: 'Google Chat', icon: MessageSquare, bg: '#00897B' },
+  google_business: { label: 'Google Business Profile', icon: GoogleBusinessIcon, bg: '#1E293B' },
+  google_chat: { label: 'Google Chat', icon: MessageCircleMore, bg: '#00897B' },
 }
+
+// Time an account was connected, as a number. Looks for the usual field names
+// so it keeps working whichever one your SocialAccount type uses.
+// Accounts with no date get 0 and end up at the bottom.
+const getConnectedTime = (account: SocialAccount): number => {
+  const raw = account as unknown as Record<string, unknown>;
+  const value = raw.createdAt ?? raw.connectedAt ?? raw.created_at;
+  if (!value) return 0;
+  const time = new Date(value as string).getTime();
+  return Number.isNaN(time) ? 0 : time;
+};
 
 export default function AccountsPage() {
   const router = useRouter();
@@ -59,11 +75,12 @@ export default function AccountsPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Google Chat connect form state — no OAuth redirect, just a webhook URL
+  // Google Chat connect popup — no OAuth redirect, just a webhook URL
   const [showChatForm, setShowChatForm] = useState(false);
   const [chatLabel, setChatLabel] = useState('');
   const [chatWebhookUrl, setChatWebhookUrl] = useState('');
   const [savingChat, setSavingChat] = useState(false);
+  const [chatError, setChatError] = useState('');
 
   // Bluesky connect form state — no OAuth redirect, just handle + app password
   const [showBlueskyForm, setShowBlueskyForm] = useState(false);
@@ -118,6 +135,13 @@ export default function AccountsPage() {
     setHashnodeError('');
   };
 
+  const closeChatModal = () => {
+    setShowChatForm(false);
+    setChatLabel('');
+    setChatWebhookUrl('');
+    setChatError('');
+  };
+
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       router.push('/login');
@@ -146,6 +170,15 @@ export default function AccountsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showBlueskyForm, savingBluesky]);
 
+  // Make sure only one popup is ever open at a time
+  const hideAllForms = () => {
+    setShowBlueskyForm(false);
+    setShowDevtoForm(false);
+    setShowMastodonForm(false);
+    setShowHashnodeForm(false);
+    setShowChatForm(false);
+  };
+
   const handleConnect = (
     platform:
       | 'facebook'
@@ -162,12 +195,9 @@ export default function AccountsPage() {
     // Hashnode has no OAuth flow — it uses a Personal Access Token, so open
     // the popup instead of redirecting anywhere.
     if (platform === 'hashnode') {
+      hideAllForms();
       setShowHashnodeForm(true);
       setHashnodeError('');
-      setShowBlueskyForm(false);
-      setShowDevtoForm(false);
-      setShowMastodonForm(false);
-      setShowChatForm(false);
       setError('');
       setSuccess('');
       return;
@@ -176,11 +206,9 @@ export default function AccountsPage() {
     // Dev.to has no OAuth flow — it uses an API key, so open the popup
     // instead of redirecting anywhere.
     if (platform === 'devto') {
+      hideAllForms();
       setShowDevtoForm(true);
       setDevtoError('');
-      setShowBlueskyForm(false);
-      setShowMastodonForm(false);
-      setShowChatForm(false);
       setError('');
       setSuccess('');
       return;
@@ -189,36 +217,31 @@ export default function AccountsPage() {
     // Mastodon has no central OAuth app here — it uses the user's own server
     // + access token, so open the popup instead of redirecting anywhere.
     if (platform === 'mastodon') {
+      hideAllForms();
       setShowMastodonForm(true);
       setMastoError('');
-      setShowBlueskyForm(false);
-      setShowDevtoForm(false);
-      setShowChatForm(false);
       setError('');
       setSuccess('');
       return;
     }
 
     // Bluesky has no OAuth flow here — it uses a handle + app password, so
-    // open the inline form instead of redirecting anywhere.
+    // open the popup instead of redirecting anywhere.
     if (platform === 'bluesky') {
+      hideAllForms();
       setShowBlueskyForm(true);
       setBskyError('');
-      setShowChatForm(false);
-      setShowDevtoForm(false);
-      setShowMastodonForm(false);
       setError('');
       setSuccess('');
       return;
     }
 
     // Google Chat has no OAuth flow — it's just a webhook URL, so open the
-    // inline form instead of redirecting anywhere.
+    // popup instead of redirecting anywhere.
     if (platform === 'google_chat') {
+      hideAllForms();
       setShowChatForm(true);
-      setShowBlueskyForm(false);
-      setShowDevtoForm(false);
-      setShowMastodonForm(false);
+      setChatError('');
       setError('');
       setSuccess('');
       return;
@@ -255,12 +278,13 @@ export default function AccountsPage() {
   const handleSaveChatWebhook = async () => {
     if (!user) return;
     if (!chatWebhookUrl.trim()) {
-      setError('Please paste the Google Chat webhook URL');
+      setChatError('Please paste the Google Chat webhook URL');
       return;
     }
 
     try {
       setSavingChat(true);
+      setChatError('');
       setError('');
       setSuccess('');
 
@@ -279,14 +303,13 @@ export default function AccountsPage() {
         throw new Error(data.error || 'Failed to save Google Chat space');
       }
 
+      closeChatModal();
       setSuccess('Google Chat space connected successfully');
-      setChatLabel('');
-      setChatWebhookUrl('');
-      setShowChatForm(false);
       await loadAccounts(user.id);
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to connect Google Chat');
+      // Show the error inside the popup, where the user is looking
+      setChatError(err instanceof Error ? err.message : 'Failed to connect Google Chat');
     } finally {
       setSavingChat(false);
     }
@@ -510,6 +533,11 @@ export default function AccountsPage() {
     return acc;
   }, {});
 
+  // Newest connected account first
+  const sortedAccounts = [...accounts].sort(
+    (a, b) => getConnectedTime(b) - getConnectedTime(a)
+  );
+
   return (
     <div className="min-h-screen bg-background">
       <AppShell>
@@ -534,62 +562,6 @@ export default function AccountsPage() {
           {success && (
             <div className="mb-6 p-4 bg-green-500/10 border border-green-500/30 rounded-lg">
               <p className="text-sm text-green-500">{success}</p>
-            </div>
-          )}
-
-          {/* Google Chat connect form — inline, opens when the card is clicked */}
-          {showChatForm && (
-            <div className="mb-8 bg-card border border-border rounded-lg p-6">
-              <h3 className="font-semibold text-foreground mb-1">Connect a Google Chat Space</h3>
-              <p className="text-sm text-muted-foreground mb-4">
-                In your Google Chat space: Space name → Apps and integrations → Add webhooks.
-                Paste the generated webhook URL below.
-              </p>
-              <div className="space-y-3">
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                    Label (e.g. "Anthem Small Projects")
-                  </label>
-                  <input
-                    type="text"
-                    value={chatLabel}
-                    onChange={(e) => setChatLabel(e.target.value)}
-                    placeholder="Space label"
-                    className="w-full text-sm px-3.5 py-2.5 border border-border bg-background rounded-lg outline-none focus:border-primary"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-muted-foreground mb-1 block">
-                    Webhook URL
-                  </label>
-                  <input
-                    type="text"
-                    value={chatWebhookUrl}
-                    onChange={(e) => setChatWebhookUrl(e.target.value)}
-                    placeholder="https://chat.googleapis.com/v1/spaces/..."
-                    className="w-full text-sm px-3.5 py-2.5 border border-border bg-background rounded-lg outline-none focus:border-primary"
-                  />
-                </div>
-                <div className="flex gap-3 pt-1">
-                  <Button
-                    onClick={handleSaveChatWebhook}
-                    disabled={savingChat}
-                    className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                  >
-                    {savingChat ? 'Saving...' : 'Save Space'}
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setShowChatForm(false);
-                      setChatLabel('');
-                      setChatWebhookUrl('');
-                    }}
-                    variant="ghost"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </div>
             </div>
           )}
 
@@ -648,9 +620,9 @@ export default function AccountsPage() {
             <h2 className="text-xl font-bold text-foreground mb-4">
               Connected Accounts
             </h2>
-            {accounts.length > 0 ? (
+            {sortedAccounts.length > 0 ? (
               <div className="space-y-4">
-                {accounts.map((account) => {
+                {sortedAccounts.map((account) => {
                   const Icon = platformMeta[account.platform]?.icon;
                   return (
                     <div
@@ -1010,6 +982,47 @@ export default function AccountsPage() {
         }}
         securityNote="This token can publish on your behalf. You can revoke it anytime from the same Hashnode settings page."
         submitLabel="Connect Hashnode"
+      />
+
+      {/* ===== Google Chat connect modal ===== */}
+      <ConnectAccountModal
+        open={showChatForm}
+        onClose={closeChatModal}
+        onSubmit={handleSaveChatWebhook}
+        saving={savingChat}
+        error={chatError}
+        title="Connect Google Chat"
+        subtitle="Send posts to a Google Chat space"
+        icon={<MessageCircleMore className="w-7 h-7 text-white" />}
+        iconBg={platformMeta.google_chat.bg}
+        fields={[
+          {
+            id: 'chat-label',
+            label: 'Space label',
+            value: chatLabel,
+            onChange: setChatLabel,
+            placeholder: 'e.g. Anthem Small Projects',
+            autoFocus: true,
+            helper: 'A name to help you recognise this space.',
+          },
+          {
+            id: 'chat-webhook-url',
+            label: 'Webhook URL',
+            value: chatWebhookUrl,
+            onChange: setChatWebhookUrl,
+            placeholder: 'https://chat.googleapis.com/v1/spaces/...',
+            secret: true,
+            mono: true,
+          },
+        ]}
+        stepsTitle="How to get a webhook URL"
+        steps={[
+          'Open your Google Chat space',
+          'Click the space name → Apps & integrations → Add webhooks',
+          'Give it a name, save, then copy the generated webhook URL and paste it above',
+        ]}
+        securityNote="Anyone with this URL can post to your space. Keep it private; you can delete the webhook anytime from the same menu."
+        submitLabel="Save Space"
       />
     </div>
   );
