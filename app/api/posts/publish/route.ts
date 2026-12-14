@@ -175,9 +175,9 @@ export async function POST(request: Request) {
 
   // Cron has no user session, so it authenticates with a shared secret
   // and uses the service-role client (bypasses RLS).
+  const cronSecret = process.env.CRON_SECRET || process.env.OTP_SECRET
   const isCron =
-    !!process.env.OTP_SECRET &&
-    request.headers.get('x-cron-secret') === process.env.OTP_SECRET
+    !!cronSecret && request.headers.get('x-cron-secret') === cronSecret
 
   const supabase = isCron
     ? createClient(

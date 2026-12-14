@@ -6,9 +6,12 @@ export const maxDuration = 60
 const BATCH_SIZE = 10
 
 export async function GET(request: Request) {
-  // Vercel automatically sends "Authorization: Bearer <OTP_SECRET>"
-  const secret = process.env.OTP_SECRET
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  // Vercel cron sends CRON_SECRET (if set). External cron can send OTP_SECRET.
+  const secret = process.env.CRON_SECRET || process.env.OTP_SECRET
+  const auth = request.headers.get('authorization')
+  const validTokens = [process.env.CRON_SECRET, process.env.OTP_SECRET].filter(Boolean)
+
+  if (!secret || !auth || !validTokens.some((t) => auth === `Bearer ${t}`)) {
     return Response.json({ success: false, error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -21,8 +24,7 @@ export async function GET(request: Request) {
   const now = new Date()
   const origin = new URL(request.url).origin
 
-  // A post claimed >10 min ago and still "scheduled" means the run died midway.
-  // Mark it failed instead of retrying, so it can never be published twice.
+  // Claimed >10 min ago and still "scheduled" = run died midway. Mark failed (never retry → no double post).
   await supabase
     .from('posts')
     .update({ status: 'failed', error: 'Publishing timed out' })
@@ -65,15 +67,37 @@ export async function GET(request: Request) {
     }
 
     try {
-      // The publish route updates status (published / failed) itself
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-cron-secret': secret,
+      }
+      // Only needed if Vercel Deployment Protection is on
+      if (process.env.VERCEL_AUTOMATION_BYPASS_SECRET) {
+        headers['x-vercel-protection-bypass'] = process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+      }
+
       const res = await fetch(`${origin}/api/posts/publish`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-cron-secret': secret },
+        headers,
         body: JSON.stringify({ postId: post.id, accountIds }),
+        redirect: 'manual',
       })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) throw new Error(data.error || `Publish failed (${res.status})`)
-      processed.push({ id: post.id, ok: true })
+
+      if (res.status >= 300 && res.status < 400) {
+        throw new Error(`Publish route redirected (${res.status})`)
+      }
+
+      const text = await res.text()
+      let data: any = {}
+      try { data = JSON.parse(text) } catch {}
+
+      // Publish route ran and already saved status/error itself — don't overwrite it
+      if (Array.isArray(data.results)) {
+        processed.push({ id: post.id, ok: !!data.success })
+        continue
+      }
+
+      throw new Error(data.error || `Publish failed (${res.status}): ${text.slice(0, 120)}`)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       await supabase.from('posts').update({ status: 'failed', error: message }).eq('id', post.id)
