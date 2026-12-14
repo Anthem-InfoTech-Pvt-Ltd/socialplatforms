@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/store/AuthContext';
 import { useAccounts } from '@/store/AccountsContext';
@@ -22,6 +22,7 @@ import {
   StickyNote,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   Send,
   FileText,
   Users2,
@@ -32,7 +33,6 @@ import {
   MessageCircleMore,
   Eye,
   ChevronDown,
-  ChevronUp,
   Pencil,
   Undo2,
   Heart,
@@ -44,6 +44,8 @@ import {
   MoreHorizontal,
   ArrowUpRight,
   Bot,
+  Check,
+  Clock, // [NEW]
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { BlueskyIcon } from '@/components/features/BlueskyIcon';
@@ -51,8 +53,6 @@ import { HashnodeIcon } from '@/components/features/HashnodeIcon';
 import { extractHashnodeTags, splitHashnodeTitleAndBody } from '@/lib/social/hashnode';
 import type { ComponentType } from 'react';
 
-// Any icon that accepts a className: works for lucide-react icons and for our
-// own SVG icons (LinkedIn, Bluesky, Dev.to, Hashnode...).
 type PlatformIcon = ComponentType<{ className?: string }>;
 
 const platformLimits: Record<string, number> = {
@@ -86,8 +86,6 @@ const platformMeta: Record<string, { label: string; icon: PlatformIcon; bg: stri
   google_chat: { label: 'Google Chat', icon: MessageCircleMore, bg: '#00897B', ring: 'rgba(0,137,123,0.35)' },
 }
 
-// Platforms that reject a text-only post — used to require at least one
-// image both in the common composer and in a platform's custom override.
 const IMAGE_REQUIRED_PLATFORMS = new Set(['instagram']);
 
 const ALL_PLATFORMS = [
@@ -103,26 +101,40 @@ const ALL_PLATFORMS = [
   'google_chat',
 ] as const;
 
-// NOTE: This page now follows the site's shared shadcn theme tokens
-// (bg-background, bg-card, border-border, text-foreground, text-primary, etc.)
-// instead of hardcoded plum/paper hex colors, so it stays visually consistent
-// with the rest of the app (see /accounts page for reference).
+// Max chars the editor itself allows. Platforms with a lower limit are
+// flagged under the editor instead of blocking typing.
+const EDITOR_HARD_LIMIT = 5000;
+
+// localStorage key for "last used platforms/accounts" (per user).
+const lastUsedKey = (userId: string) => `compose:last-used:${userId}`;
+
+// ===== [NEW] Draft + schedule helpers =====
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Posts store plain text, so rebuild simple paragraphs for the editor.
+const textToHtml = (t: string) =>
+  t
+    .split(/\n{2,}/)
+    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
+    .join('');
+
+// "YYYY-MM-DDTHH:mm" in local time — the format <input type="datetime-local"> expects.
+const toLocalInput = (d: Date) => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 
 export default function ComposePage() {
   const router = useRouter();
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const { accounts, loadAccounts, isLoading: accountsLoading } = useAccounts();
-  const { createPost, publishPost, isLoading: postsLoading } = usePosts();
+  // [CHANGED] also need posts / loadPosts / deletePost for draft editing
+  const { posts, loadPosts, createPost, publishPost, deletePost, isLoading: postsLoading } = usePosts();
   const [contentHtml, setContentHtml] = useState('');
   const [contentText, setContentText] = useState('');
-  // Nothing selected by default — the user picks which platform(s) and
-  // account(s) to publish to explicitly.
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([]);
-  // Which platform cards are expanded to show their connected accounts.
-  // Kept separate from "selected" so a platform with many accounts can be
-  // collapsed back down to save space without deselecting it.
-  const [expandedPlatforms, setExpandedPlatforms] = useState<string[]>([]);
   const [isPublishing, setIsPublishing] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -139,20 +151,41 @@ export default function ComposePage() {
   const [previewPlatform, setPreviewPlatform] = useState<string>('linkedin');
 
   // ===== Per-platform overrides =====
-  // A platform in this map is publishing its own custom content instead of
-  // the common post above. Keyed by platform id (not account id) since the
-  // override is the same across every connected account of that platform.
   const [platformOverrides, setPlatformOverrides] = useState<Record<string, PlatformOverrideValue>>({});
   const [overrideModalPlatform, setOverrideModalPlatform] = useState<string | null>(null);
 
-  // The common post's character limit only has to satisfy platforms that are
-  // actually publishing the common post. A platform with its own custom
-  // version (e.g. a short Bluesky post) is checked separately in its editor,
-  // so it shouldn't squeeze every other platform down to its limit.
+  // ===== Floating accounts/customize panel =====
+  const [openPanel, setOpenPanel] = useState<string | null>(null);
+  const publishToRef = useRef<HTMLDivElement>(null);
+
+  // ===== Last-used platform/account restore =====
+  const [prefsRestored, setPrefsRestored] = useState(false);
+  const [accountsRestored, setAccountsRestored] = useState(false);
+  const pendingAccountIdsRef = useRef<string[] | null>(null);
+
+  // ===== [NEW] Draft editing =====
+  const [draftId, setDraftId] = useState<string | null>(null);
+  // Bumped to remount the editor when we need it to pick up new/cleared content.
+  const [editorKey, setEditorKey] = useState(0);
+  const draftLoadedRef = useRef(false);
+
+  // ===== [NEW] Scheduling =====
+  const [scheduleEnabled, setScheduleEnabled] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState('');
+
   const commonPlatforms = selectedPlatforms.filter((p) => !platformOverrides[p]);
-  const activeLimit = commonPlatforms.length > 0
+  const editorLimit = EDITOR_HARD_LIMIT;
+
+  const charCount = contentText.length;
+  const exceededPlatforms = commonPlatforms
+    .map((p) => ({ platform: p, limit: platformLimits[p] ?? 3000 }))
+    .filter((p) => charCount > p.limit);
+  const lowestLimit = commonPlatforms.length > 0
     ? Math.min(...commonPlatforms.map((p) => platformLimits[p] ?? 3000))
-    : 3000;
+    : null;
+
+  // Panel only shows for a platform that is still selected.
+  const panelPlatform = openPanel && selectedPlatforms.includes(openPanel) ? openPanel : null;
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -165,6 +198,122 @@ export default function ComposePage() {
       loadAccounts(user.id);
     }
   }, [user, loadAccounts]);
+
+  // Close the floating panel on outside click / Escape.
+  useEffect(() => {
+    if (!openPanel) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (publishToRef.current && !publishToRef.current.contains(e.target as Node)) {
+        setOpenPanel(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenPanel(null);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openPanel]);
+
+  // Restore last used platforms once the user is known.
+  useEffect(() => {
+    if (!user || prefsRestored) return;
+    try {
+      const raw = localStorage.getItem(lastUsedKey(user.id));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const platforms: string[] = Array.isArray(parsed.platforms)
+          ? parsed.platforms.filter((p: string) => (ALL_PLATFORMS as readonly string[]).includes(p))
+          : [];
+        setSelectedPlatforms(platforms);
+        if (platforms.length > 0) setPreviewPlatform(platforms[0]);
+        pendingAccountIdsRef.current = Array.isArray(parsed.accounts) ? parsed.accounts : null;
+      }
+    } catch {
+      // ignore corrupted storage
+    }
+    setPrefsRestored(true);
+  }, [user, prefsRestored]);
+
+  // Once accounts are loaded, restore last used accounts.
+  useEffect(() => {
+    if (!prefsRestored || accountsRestored || accounts.length === 0) return;
+    const ids = new Set<string>();
+    for (const platform of selectedPlatforms) {
+      const platformAccounts = accounts.filter((a) => a.platform === platform);
+      const remembered = platformAccounts.filter((a) => pendingAccountIdsRef.current?.includes(a.id));
+      (remembered.length > 0 ? remembered : platformAccounts).forEach((a) => ids.add(a.id));
+    }
+    setSelectedAccounts(Array.from(ids));
+    setAccountsRestored(true);
+  }, [prefsRestored, accountsRestored, accounts, selectedPlatforms]);
+
+  // Persist selection whenever it changes (after restore finished).
+  useEffect(() => {
+    if (!user || !prefsRestored) return;
+    try {
+      localStorage.setItem(
+        lastUsedKey(user.id),
+        JSON.stringify({
+          platforms: selectedPlatforms,
+          accounts: accountsRestored ? selectedAccounts : pendingAccountIdsRef.current ?? [],
+        })
+      );
+    } catch {
+      // storage full / blocked — not critical
+    }
+  }, [user, prefsRestored, accountsRestored, selectedPlatforms, selectedAccounts]);
+
+  // ===== [NEW] Draft prefill =====
+  // Read ?draft=<id> (window.location avoids needing a Suspense boundary).
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('draft');
+    if (id) setDraftId(id);
+  }, []);
+
+  // Make sure posts are loaded even on a direct page refresh.
+  useEffect(() => {
+    if (user && draftId) loadPosts(user.id);
+  }, [user, draftId, loadPosts]);
+
+  // Prefill once, after last-used prefs are restored so the draft wins.
+  useEffect(() => {
+    if (!draftId || draftLoadedRef.current || !prefsRestored) return;
+    const post = posts.find((p) => p.id === draftId);
+    if (!post) return;
+    draftLoadedRef.current = true;
+
+    const extra = post as unknown as {
+      location?: string | null;
+      internalNotes?: string | null;
+      platformOverrides?: Record<string, PlatformOverrideValue> | null;
+    };
+
+    setContentText(post.content);
+    setContentHtml(textToHtml(post.content));
+    setEditorKey((k) => k + 1); // remount editor so it picks up the new content
+
+    const platforms = (post.platforms ?? []).filter((p: string) =>
+      (ALL_PLATFORMS as readonly string[]).includes(p)
+    );
+    setSelectedPlatforms(platforms);
+    setPreviewPlatform(platforms[0] ?? 'linkedin');
+
+    // Let the existing accounts-restore effect select all accounts of these platforms.
+    pendingAccountIdsRef.current = null;
+    setAccountsRestored(false);
+
+    setMediaUrls(post.mediaUrls ?? []);
+    setLocation(extra.location ?? null);
+    if (extra.internalNotes) {
+      setInternalNotes(extra.internalNotes);
+      setShowNotes(true);
+    }
+    setPlatformOverrides(extra.platformOverrides ?? {});
+  }, [draftId, posts, prefsRestored]);
 
   useEffect(() => {
     if (selectedPlatforms.length === 0) return;
@@ -184,9 +333,7 @@ export default function ComposePage() {
     const wasSelected = selectedPlatforms.includes(platform);
 
     setSelectedPlatforms((prev) =>
-      wasSelected
-        ? prev.filter((p) => p !== platform)
-        : [...prev, platform]
+      wasSelected ? prev.filter((p) => p !== platform) : [...prev, platform]
     );
 
     const platformAccountIds = accounts
@@ -199,17 +346,8 @@ export default function ComposePage() {
         : Array.from(new Set([...prev, ...platformAccountIds]))
     );
 
-    // Auto-expand when selecting so accounts are visible right away;
-    // auto-collapse when deselecting to keep the panel tidy.
-    setExpandedPlatforms((prev) =>
-      wasSelected
-        ? prev.filter((p) => p !== platform)
-        : Array.from(new Set([...prev, platform]))
-    );
-
-    // Deselecting a platform drops its custom override too — no point
-    // keeping a customization around for a platform that won't be posted to.
     if (wasSelected) {
+      if (openPanel === platform) setOpenPanel(null);
       setPlatformOverrides((prev) => {
         if (!(platform in prev)) return prev;
         const next = { ...prev };
@@ -219,18 +357,7 @@ export default function ComposePage() {
     }
   };
 
-  const handleToggleExpand = (platform: string) => {
-    setExpandedPlatforms((prev) =>
-      prev.includes(platform)
-        ? prev.filter((p) => p !== platform)
-        : [...prev, platform]
-    );
-  };
-
-  // Toggling an individual account can now also drop the whole platform:
-  // if unchecking this account leaves the platform with zero selected
-  // accounts, the platform card and the preview shouldn't keep showing it
-  // as "selected" — there'd be nothing left to actually publish to there.
+  // Unchecking the last account of a platform also drops the platform.
   const handleToggleAccount = (accountId: string) => {
     const account = accounts.find((a) => a.id === accountId);
     if (!account) return;
@@ -250,7 +377,6 @@ export default function ComposePage() {
 
       if (!stillHasSelectedAccount) {
         setSelectedPlatforms((prev) => prev.filter((p) => p !== platform));
-        setExpandedPlatforms((prev) => prev.filter((p) => p !== platform));
         setPlatformOverrides((prev) => {
           if (!(platform in prev)) return prev;
           const next = { ...prev };
@@ -261,17 +387,27 @@ export default function ComposePage() {
     }
   };
 
+  // "All / None" inside the panel. With zero accounts nothing can be published,
+  // so "None" deselects the platform entirely.
+  const handleSelectAllAccountsOf = (platform: string) => {
+    const ids = accounts.filter((a) => a.platform === platform).map((a) => a.id);
+    setSelectedAccounts((prev) => Array.from(new Set([...prev, ...ids])));
+  };
+
+  const handleClearAccountsOf = (platform: string) => {
+    handleTogglePlatform(platform); // deselects platform + its accounts + override
+  };
+
   const handleSelectAllPlatforms = () => {
     const allSelected = ALL_PLATFORMS.every((p) => selectedPlatforms.includes(p));
     if (allSelected) {
       setSelectedPlatforms([]);
       setSelectedAccounts([]);
-      setExpandedPlatforms([]);
       setPlatformOverrides({});
+      setOpenPanel(null);
     } else {
       setSelectedPlatforms([...ALL_PLATFORMS]);
       setSelectedAccounts(accounts.map((a) => a.id));
-      setExpandedPlatforms([...ALL_PLATFORMS]);
     }
   };
 
@@ -332,9 +468,12 @@ export default function ComposePage() {
     });
   };
 
-  // Serializes overrides into the shape stored in posts.platform_overrides.
-  // Only selected platforms are included, so stale overrides for a
-  // deselected-then-reselected platform never leak into a publish call.
+  // Open the override editor and close the floating panel.
+  const openCustomize = (platform: string) => {
+    setOpenPanel(null);
+    setOverrideModalPlatform(platform);
+  };
+
   const buildOverridesPayload = () => {
     const payload: Record<string, PlatformOverrideValue> = {};
     for (const platform of selectedPlatforms) {
@@ -345,6 +484,7 @@ export default function ComposePage() {
     return payload;
   };
 
+  // [CHANGED] If we're editing a draft, the old draft is replaced (no duplicates).
   const handleSaveDraft = async () => {
     if (!user || !contentText.trim()) {
       setError('Please write something');
@@ -353,7 +493,7 @@ export default function ComposePage() {
     try {
       setError('');
       setSuccess('');
-      await createPost(
+      const post = await createPost(
         user.id,
         contentText,
         selectedPlatforms,
@@ -362,6 +502,8 @@ export default function ComposePage() {
         internalNotes.trim() || undefined,
         buildOverridesPayload()
       );
+      if (draftId) await deletePost(draftId);
+      setDraftId(post.id);
       setSuccess('Draft saved successfully!');
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
@@ -372,6 +514,14 @@ export default function ComposePage() {
   const handlePublish = async () => {
     if (!user || !contentText.trim()) {
       setError('Please write something');
+      return;
+    }
+    if (exceededPlatforms.length > 0) {
+      setError(
+        `Post is too long for ${exceededPlatforms
+          .map((p) => platformMeta[p.platform].label)
+          .join(', ')}. Shorten it or customize those platforms.`
+      );
       return;
     }
     if (
@@ -387,6 +537,14 @@ export default function ComposePage() {
       setError('Please select at least one account');
       return;
     }
+    // [NEW] Schedule validation
+    if (scheduleEnabled) {
+      const when = new Date(scheduledAt);
+      if (!scheduledAt || Number.isNaN(when.getTime()) || when.getTime() < Date.now() + 60_000) {
+        setError('Pick a schedule time at least 1 minute in the future');
+        return;
+      }
+    }
     try {
       setError('');
       setSuccess('');
@@ -400,22 +558,54 @@ export default function ComposePage() {
         internalNotes.trim() || undefined,
         buildOverridesPayload()
       );
-      await publishPost(post.id, selectedAccounts);
-      setSuccess('Post published successfully!');
+
+      // [CHANGED] Either schedule it (cron publishes later) or publish right now.
+      if (scheduleEnabled) {
+        const res = await fetch('/api/posts/schedule', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            postId: post.id,
+            userId: user.id,
+            accountIds: selectedAccounts,
+            scheduledAt: new Date(scheduledAt).toISOString(),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Failed to schedule');
+        setSuccess(`Post scheduled for ${new Date(scheduledAt).toLocaleString()}`);
+      } else {
+        await publishPost(post.id, selectedAccounts);
+        setSuccess('Post published successfully!');
+      }
+
+      // [NEW] The draft we started from is now replaced by the real post.
+      if (draftId) await deletePost(draftId);
+      setDraftId(null);
+      setScheduleEnabled(false);
+      setScheduledAt('');
+
       setContentHtml('');
       setContentText('');
-      setSelectedPlatforms([]);
-      setSelectedAccounts([]);
-      setExpandedPlatforms([]);
+      // Platform/account selection is intentionally NOT reset so the
+      // "last used" selection stays as the default next time.
       setMediaUrls([]);
       setLocation(null);
       setInternalNotes('');
       setShowNotes(false);
       setShowImageRequirement(false);
       setPlatformOverrides({});
+      setOpenPanel(null);
+      setEditorKey((k) => k + 1);
       setTimeout(() => router.push('/history'), 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to publish post');
+      setError(
+        err instanceof Error
+          ? err.message
+          : scheduleEnabled
+            ? 'Failed to schedule post'
+            : 'Failed to publish post'
+      );
     } finally {
       setIsPublishing(false);
     }
@@ -435,9 +625,6 @@ export default function ComposePage() {
     (a) => a.platform === previewPlatform && selectedAccounts.includes(a.id)
   ) ?? accounts.find((a) => a.platform === previewPlatform);
 
-  // Preview shows the platform's custom content when it has an override,
-  // otherwise falls back to the common post — matching what will actually
-  // get published to that platform.
   const previewOverride = platformOverrides[previewPlatform];
   const previewText = previewOverride ? previewOverride.text : contentText;
   const previewMedia = previewOverride && previewOverride.mediaUrls.length > 0
@@ -451,19 +638,12 @@ export default function ComposePage() {
     ? previewText
     : <span className="text-muted-foreground/70">Your post will appear here...</span>;
 
-  // Dev.to publishes an article: the first line becomes the title and
-  // #hashtags become tags. Same helpers as the publish route, so the preview
-  // shows exactly what will be posted.
   const devtoParts = splitDevtoTitleAndBody(previewText);
   const devtoTags = extractDevtoTags(previewText);
 
-  // Hashnode works the same way: first line = title, #hashtags = tags.
   const hashnodeParts = splitHashnodeTitleAndBody(previewText);
   const hashnodeTags = extractHashnodeTags(previewText);
 
-  // Each platform renders its post very differently in real life, so the
-  // preview mirrors that instead of showing one generic feed-card for
-  // everything — makes it obvious what will actually change per platform.
   const renderPreviewBody = () => {
     switch (previewPlatform) {
       case 'instagram':
@@ -808,22 +988,32 @@ export default function ComposePage() {
       }
     : null;
 
+  const allSelected = ALL_PLATFORMS.every((p) => selectedPlatforms.includes(p));
+
+  // Data for the floating panel (only computed when it is open).
+  const panelMeta = panelPlatform ? platformMeta[panelPlatform] : null;
+  const PanelIcon = panelMeta?.icon;
+  const panelAccounts = panelPlatform ? accounts.filter((a) => a.platform === panelPlatform) : [];
+  const panelHasOverride = panelPlatform ? !!platformOverrides[panelPlatform] : false;
+
   return (
     <div className="min-h-screen bg-background">
       <AppShell>
-        <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <main className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {/* Page header */}
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8 pb-6 border-b border-border">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5 pb-4 border-b border-border">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-primary/10 border border-primary/25 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-primary/10 border border-primary/25 flex items-center justify-center shrink-0">
                 <Sparkles className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
-                  Create Post
+                <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
+                  {draftId ? 'Edit Draft' : 'Create Post'}
                 </h1>
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  Write once, publish everywhere it matters
+                <p className="text-sm text-muted-foreground">
+                  {draftId
+                    ? 'Finish your draft, then publish or schedule it'
+                    : 'Write once, publish everywhere it matters'}
                 </p>
               </div>
             </div>
@@ -836,15 +1026,15 @@ export default function ComposePage() {
 
           {/* Alerts */}
           {(error || success) && (
-            <div className="mb-6">
+            <div className="mb-4">
               {error && (
-                <div className="flex items-start gap-2.5 p-3.5 bg-destructive/10 border border-destructive/30 rounded-lg">
+                <div className="flex items-start gap-2.5 p-3 bg-destructive/10 border border-destructive/30 rounded-lg">
                   <AlertCircle className="w-4 h-4 text-destructive mt-0.5 shrink-0" />
                   <p className="text-sm text-destructive">{error}</p>
                 </div>
               )}
               {success && (
-                <div className="flex items-start gap-2.5 p-3.5 bg-green-500/10 border border-green-500/30 rounded-lg">
+                <div className="flex items-start gap-2.5 p-3 bg-green-500/10 border border-green-500/30 rounded-lg">
                   <CheckCircle2 className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
                   <p className="text-sm text-green-500">{success}</p>
                 </div>
@@ -852,243 +1042,411 @@ export default function ComposePage() {
             </div>
           )}
 
-          {/* Section order: Compose → Platforms & Accounts → Preview */}
-          <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_0.85fr_1fr] gap-6 items-start">
-            {/* ===== Compose ===== */}
-            <div className="space-y-6">
-              {showNotes && (
-                <textarea
-                  value={internalNotes}
-                  onChange={(e) => setInternalNotes(e.target.value)}
-                  placeholder="Internal note for your team — never sent to Facebook, Instagram, LinkedIn, Threads, Bluesky, Mastodon, Dev.to, Hashnode, Google Business, or Google Chat"
-                  rows={2}
-                  className="w-full text-sm px-3.5 py-2.5 border border-amber-300 bg-amber-50 rounded-lg outline-none focus:border-amber-500 placeholder:text-amber-700/40 resize-none"
-                />
-              )}
-
-              <RichTextEditor
-                content={contentHtml}
-                onChange={(html, text) => {
-                  setContentHtml(html);
-                  setContentText(text);
-                }}
-                placeholder="What's on your mind? Share with your followers..."
-                maxLength={activeLimit}
-                mediaUrls={mediaUrls}
-                onImageUpload={handleImageSelected}
-                onEditImage={handleImageEdited}
-                onRemoveImage={handleRemoveImage}
-                isUploadingImage={isUploading}
-                availablePlatforms={[...ALL_PLATFORMS]}
-                selectedPlatforms={selectedPlatforms}
-                imageHint={showImageRequirement ? 'required for Instagram' : undefined}
-              />
-
-              {selectedPlatforms.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Limit: {activeLimit.toLocaleString()} characters
-                  {commonPlatforms.length > 1 && ` — lowest across your selected platforms`}
-                  {Object.keys(platformOverrides).length > 0 && (
-                    <>
-                      {' '}— this is the common post; {Object.keys(platformOverrides).length} platform
-                      {Object.keys(platformOverrides).length === 1 ? ' has' : 's have'} a custom version
-                    </>
-                  )}
-                </p>
-              )}
-
-              {/* Actions */}
-              <div className="flex gap-3">
-                <Button
-                  onClick={handleSaveDraft}
-                  disabled={isPublishing || postsLoading}
-                  variant="outline"
-                  className="flex-1 h-11 rounded-lg border-primary text-primary hover:bg-primary/5"
-                >
-                  Save as Draft
-                </Button>
-                <Button
-                  onClick={handlePublish}
-                  disabled={isPublishing || postsLoading || selectedAccounts.length === 0}
-                  className="flex-1 h-11 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground gap-2"
-                >
-                  {isPublishing ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Publishing...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4" />
-                      Publish Now
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-
-            {/* ===== Platforms & Accounts ===== */}
-            <div className="bg-card border border-border rounded-lg flex flex-col max-h-[calc(100vh-8rem)] xl:sticky xl:top-6">
-              <div className="px-5 pt-5 pb-3 flex items-center justify-between shrink-0 border-b border-border">
-                <div className="flex items-center gap-2">
-                  <Users2 className="w-4 h-4 text-primary/70" />
-                  <span className="text-sm font-medium text-foreground">Platforms & accounts</span>
+          {/* 2-column layout: Composer (with platforms inside) | Preview */}
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 items-start">
+            {/* ===== Composer card (no overflow-hidden so the floating panel can overlay) ===== */}
+            <div className="bg-card border border-border rounded-xl shadow-sm">
+              {/* ---------- Publish-to section ---------- */}
+              <div
+                ref={publishToRef}
+                className="relative px-5 pt-4 pb-4 border-b border-border bg-muted/10 rounded-t-xl"
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Users2 className="w-4 h-4 text-primary/70" />
+                    <span className="text-sm font-semibold text-foreground">Publish to</span>
+                    <span className="text-xs text-muted-foreground">
+                      {selectedPlatforms.length === 0
+                        ? '· pick at least one platform'
+                        : `· ${selectedPlatforms.length} platform${selectedPlatforms.length === 1 ? '' : 's'}, ${selectedAccounts.length} account${selectedAccounts.length === 1 ? '' : 's'}`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSelectAllPlatforms}
+                    className="text-xs font-medium text-primary hover:underline shrink-0"
+                  >
+                    {allSelected ? 'Clear all' : 'Select all'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleSelectAllPlatforms}
-                  className="text-xs font-medium text-primary hover:underline shrink-0"
-                >
-                  {ALL_PLATFORMS.every((p) => selectedPlatforms.includes(p)) ? 'Clear all' : 'Select all'}
-                </button>
-              </div>
 
-              <div className="overflow-y-auto p-4 space-y-3">
-                {ALL_PLATFORMS.map((platform) => {
-                  const meta = platformMeta[platform];
-                  const Icon = meta.icon;
-                  const isSelected = selectedPlatforms.includes(platform);
-                  const isExpanded = expandedPlatforms.includes(platform);
-                  const platformAccounts = accounts.filter((a) => a.platform === platform);
-                  const hasOverride = !!platformOverrides[platform];
+                {/* One compact chip row. Selecting a platform never adds a new line. */}
+                <div className="flex flex-wrap gap-2">
+                  {ALL_PLATFORMS.map((platform) => {
+                    const meta = platformMeta[platform];
+                    const Icon = meta.icon;
+                    const isSelected = selectedPlatforms.includes(platform);
+                    const hasOverride = !!platformOverrides[platform];
+                    const platformAccounts = accounts.filter((a) => a.platform === platform);
+                    const checkedCount = platformAccounts.filter((a) => selectedAccounts.includes(a.id)).length;
+                    const isPanelOpen = panelPlatform === platform;
 
-                  return (
-                    <div
-                      key={platform}
-                      style={isSelected ? { boxShadow: `0 0 0 2px ${meta.ring}` } : undefined}
-                      className={`rounded-lg border transition-colors ${
-                        isSelected ? 'border-transparent bg-muted/20' : 'border-border'
-                      }`}
-                    >
-                      {/* Row 1: platform identity + expand toggle */}
+                    return (
                       <div
-                        className={`w-full flex items-center justify-between p-3.5 rounded-lg transition-colors ${
-                          isSelected ? '' : 'hover:bg-muted/20'
+                        key={platform}
+                        style={isSelected ? { boxShadow: `0 0 0 2px ${meta.ring}` } : undefined}
+                        className={`flex items-center rounded-full border transition-all ${
+                          isSelected
+                            ? 'bg-background border-transparent'
+                            : 'bg-muted/30 border-border hover:bg-muted/60'
                         }`}
                       >
                         <button
                           type="button"
                           onClick={() => handleTogglePlatform(platform)}
-                          className="flex items-center gap-2.5 min-w-0 text-left flex-1"
+                          title={`${meta.label} • ${platformLimits[platform].toLocaleString()} chars${platformAccounts.length === 0 ? ' • no account connected' : ''}`}
+                          className={`group flex items-center gap-2 pl-1.5 py-1.5 text-sm ${
+                            isSelected ? 'pr-2 text-foreground font-medium' : 'pr-3 text-muted-foreground'
+                          }`}
                         >
-                          <div
-                            className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                          <span
+                            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                              isSelected ? '' : 'grayscale opacity-50 group-hover:opacity-80'
+                            }`}
                             style={{ background: meta.bg }}
                           >
-                            <Icon className="w-4 h-4 text-white" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-sm font-medium text-foreground truncate">{meta.label}</span>
-                              {hasOverride && (
-                                <span className="text-[10px] font-medium text-amber-700 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded-full shrink-0">
-                                  Custom
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {platformAccounts.length > 0
-                                ? `${platformAccounts.length} account${platformAccounts.length === 1 ? '' : 's'} • ${platformLimits[platform].toLocaleString()} chars`
-                                : `${platformLimits[platform].toLocaleString()} chars`}
-                            </div>
-                          </div>
+                            <Icon className="w-3.5 h-3.5 text-white" />
+                          </span>
+                          <span>{meta.label}</span>
+                          {isSelected && (
+                            <span
+                              className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
+                                platformAccounts.length === 0
+                                  ? 'bg-amber-100 text-amber-700'
+                                  : 'bg-muted text-muted-foreground'
+                              }`}
+                            >
+                              {platformAccounts.length === 0
+                                ? 'no acct'
+                                : `${checkedCount}/${platformAccounts.length}`}
+                            </span>
+                          )}
+                          {hasOverride && (
+                            <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Custom version" />
+                          )}
                         </button>
 
-                        {isSelected && platformAccounts.length > 0 && (
+                        {/* Settings trigger — only for selected platforms */}
+                        {isSelected && (
                           <button
                             type="button"
-                            onClick={() => handleToggleExpand(platform)}
-                            className="w-7 h-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
-                            title={isExpanded ? 'Collapse accounts' : 'Expand accounts'}
+                            onClick={() => setOpenPanel(isPanelOpen ? null : platform)}
+                            title="Accounts & customize"
+                            aria-expanded={isPanelOpen}
+                            className={`mr-1 w-6 h-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors ${
+                              isPanelOpen ? 'bg-muted text-foreground' : ''
+                            }`}
                           >
-                            {isExpanded ? (
-                              <ChevronUp className="w-4 h-4" />
-                            ) : (
-                              <ChevronDown className="w-4 h-4" />
-                            )}
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 transition-transform ${isPanelOpen ? 'rotate-180' : ''}`}
+                            />
                           </button>
                         )}
                       </div>
+                    );
+                  })}
+                </div>
 
-                      {/* Row 2: clearly visible customize / reset actions — only when selected */}
-                      {isSelected && (
-                        <div className="px-3.5 pb-3 flex items-center gap-2 flex-wrap">
+                {/* Floating accounts + customize panel (overlays, no layout shift) */}
+                {panelPlatform && panelMeta && PanelIcon && (
+                  <div className="absolute left-5 right-5 top-full -mt-1 z-30 rounded-xl border border-border bg-card shadow-lg animate-in fade-in-0 zoom-in-95">
+                    {/* Header */}
+                    <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                          style={{ background: panelMeta.bg }}
+                        >
+                          <PanelIcon className="w-4 h-4 text-white" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-semibold text-foreground truncate">{panelMeta.label}</span>
+                            {panelHasOverride && (
+                              <span className="text-[10px] font-medium text-amber-700 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded-full">
+                                Custom
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            Limit {platformLimits[panelPlatform].toLocaleString()} characters
+                          </div>
+                        </div>
+                      </div>
+                      {panelAccounts.length > 1 && (
+                        <div className="flex items-center gap-3 text-xs shrink-0">
                           <button
                             type="button"
-                            onClick={() => setOverrideModalPlatform(platform)}
-                            className={`flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md border transition-colors ${
-                              hasOverride
-                                ? 'text-amber-700 bg-amber-100 border-amber-300 hover:bg-amber-200'
-                                : 'text-primary bg-primary/5 border-primary/30 hover:bg-primary/10'
-                            }`}
+                            onClick={() => handleSelectAllAccountsOf(panelPlatform)}
+                            className="font-medium text-primary hover:underline"
                           >
-                            <Pencil className="w-3.5 h-3.5" />
-                            {hasOverride ? `Edit custom ${meta.label} post` : `Customize for ${meta.label}`}
+                            All
                           </button>
-                          {hasOverride && (
-                            <button
-                              type="button"
-                              onClick={() => handleResetOverride(platform)}
-                              className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors"
-                            >
-                              <Undo2 className="w-3.5 h-3.5" />
-                              Reset
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Row 3: connected accounts for this platform */}
-                      {isSelected && (isExpanded || platformAccounts.length === 0) && (
-                        <div className="px-3.5 pb-3.5 pt-0">
-                          {platformAccounts.length > 0 ? (
-                            <div className="flex flex-wrap gap-2">
-                              {platformAccounts.map((account) => {
-                                const isChecked = selectedAccounts.includes(account.id);
-                                return (
-                                  <button
-                                    key={account.id}
-                                    type="button"
-                                    onClick={() => handleToggleAccount(account.id)}
-                                    className={`flex items-center gap-2 text-xs pl-1.5 pr-3 py-1.5 rounded-full border transition-colors ${
-                                      isChecked
-                                        ? 'bg-primary text-primary-foreground border-primary'
-                                        : 'bg-background border-border text-muted-foreground hover:border-primary/40'
-                                    }`}
-                                  >
-                                    <span
-                                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-semibold ${
-                                        isChecked ? 'bg-white/20' : 'bg-muted text-muted-foreground'
-                                      }`}
-                                    >
-                                      {account.accountName.slice(0, 1).toUpperCase()}
-                                    </span>
-                                    {account.accountName}
-                                    {isChecked && <CheckCircle2 className="w-3 h-3" />}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <p className="text-xs text-amber-700">
-                              No account connected.{' '}
-                              <a href="/accounts" className="underline font-medium">Connect one</a>
-                            </p>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleClearAccountsOf(panelPlatform)}
+                            className="font-medium text-muted-foreground hover:text-destructive hover:underline"
+                          >
+                            None
+                          </button>
                         </div>
                       )}
                     </div>
-                  );
-                })}
+
+                    {/* Accounts list (scrolls if there are many) */}
+                    <div className="max-h-52 overflow-y-auto p-2">
+                      {panelAccounts.length === 0 ? (
+                        <p className="text-xs text-amber-700 px-2 py-3">
+                          No account connected.{' '}
+                          <a href="/accounts" className="underline font-medium">Connect one</a>
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                          {panelAccounts.map((account) => {
+                            const isChecked = selectedAccounts.includes(account.id);
+                            return (
+                              <button
+                                key={account.id}
+                                type="button"
+                                onClick={() => handleToggleAccount(account.id)}
+                                className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
+                                  isChecked ? 'bg-primary/5 hover:bg-primary/10' : 'hover:bg-muted/60'
+                                }`}
+                              >
+                                <span
+                                  className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 transition-all ${
+                                    isChecked
+                                      ? 'bg-primary text-primary-foreground'
+                                      : 'bg-muted text-muted-foreground grayscale opacity-60'
+                                  }`}
+                                >
+                                  {account.accountName.slice(0, 1).toUpperCase()}
+                                </span>
+                                <span
+                                  className={`text-sm truncate flex-1 ${
+                                    isChecked ? 'text-foreground font-medium' : 'text-muted-foreground/70'
+                                  }`}
+                                >
+                                  {account.accountName}
+                                </span>
+                                <span
+                                  className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                    isChecked ? 'bg-primary border-primary' : 'border-border bg-background'
+                                  }`}
+                                >
+                                  {isChecked && <Check className="w-3 h-3 text-primary-foreground" />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Footer: customize / reset */}
+                    <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-t border-border bg-muted/20 rounded-b-xl">
+                      <p className="text-[11px] text-muted-foreground hidden sm:block">
+                        {panelHasOverride
+                          ? 'This platform uses its own version of the post.'
+                          : 'Using the common post.'}
+                      </p>
+                      <div className="flex items-center gap-1.5 ml-auto">
+                        {panelHasOverride && (
+                          <button
+                            type="button"
+                            onClick={() => handleResetOverride(panelPlatform)}
+                            className="flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors"
+                          >
+                            <Undo2 className="w-3.5 h-3.5" />
+                            Reset
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => openCustomize(panelPlatform)}
+                          className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md border transition-colors ${
+                            panelHasOverride
+                              ? 'text-amber-700 bg-amber-100 border-amber-300 hover:bg-amber-200'
+                              : 'text-primary bg-primary/5 border-primary/30 hover:bg-primary/10'
+                          }`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          {panelHasOverride ? 'Edit custom post' : `Customize for ${panelMeta.label}`}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* ---------- Editor ---------- */}
+              <div className="p-5 space-y-3">
+                {showNotes && (
+                  <textarea
+                    value={internalNotes}
+                    onChange={(e) => setInternalNotes(e.target.value)}
+                    placeholder="Internal note for your team — never sent to any platform"
+                    rows={2}
+                    className="w-full text-sm px-3.5 py-2.5 border border-amber-300 bg-amber-50 rounded-lg outline-none focus:border-amber-500 placeholder:text-amber-700/40 resize-none"
+                  />
+                )}
+
+                {/* [CHANGED] key remounts the editor when a draft is loaded / form is cleared */}
+                <RichTextEditor
+                  key={editorKey}
+                  content={contentHtml}
+                  onChange={(html, text) => {
+                    setContentHtml(html);
+                    setContentText(text);
+                  }}
+                  placeholder="What's on your mind? Share with your followers..."
+                  maxLength={editorLimit}
+                  mediaUrls={mediaUrls}
+                  onImageUpload={handleImageSelected}
+                  onEditImage={handleImageEdited}
+                  onRemoveImage={handleRemoveImage}
+                  isUploadingImage={isUploading}
+                  availablePlatforms={[...ALL_PLATFORMS]}
+                  selectedPlatforms={selectedPlatforms}
+                  imageHint={showImageRequirement ? 'required for Instagram' : undefined}
+                />
+
+                {/* Limit status right under the input box */}
+                {exceededPlatforms.length > 0 ? (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5">
+                    <div className="flex items-center gap-2 text-xs font-medium text-destructive mb-2">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      Post is too long for {exceededPlatforms.length} platform
+                      {exceededPlatforms.length === 1 ? '' : 's'} — shorten it or write a custom version
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {exceededPlatforms.map(({ platform, limit }) => {
+                        const meta = platformMeta[platform];
+                        const Icon = meta.icon;
+                        return (
+                          <div
+                            key={platform}
+                            className="flex items-center gap-2 pl-1.5 pr-1.5 py-1 rounded-full bg-background border border-destructive/30"
+                          >
+                            <span
+                              className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
+                              style={{ background: meta.bg }}
+                            >
+                              <Icon className="w-3 h-3 text-white" />
+                            </span>
+                            <span className="text-xs text-foreground font-medium">{meta.label}</span>
+                            <span className="text-xs text-destructive tabular-nums">
+                              {charCount.toLocaleString()}/{limit.toLocaleString()} (+{(charCount - limit).toLocaleString()})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openCustomize(platform)}
+                              className="flex items-center gap-1 text-[11px] font-medium text-primary bg-primary/5 border border-primary/30 hover:bg-primary/10 px-2 py-0.5 rounded-full transition-colors"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              Customize
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  selectedPlatforms.length > 0 && (
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      {charCount.toLocaleString()}
+                      {lowestLimit !== null && ` / ${lowestLimit.toLocaleString()}`} characters
+                      {commonPlatforms.length > 1 && ' (lowest limit among selected platforms)'}
+                      {Object.keys(platformOverrides).length > 0 && (
+                        <>
+                          {' '}• {Object.keys(platformOverrides).length} platform
+                          {Object.keys(platformOverrides).length === 1 ? ' has' : 's have'} a custom version
+                        </>
+                      )}
+                    </p>
+                  )
+                )}
+
+                {/* [NEW] Schedule row */}
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/10 px-3 py-2.5">
+                  <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={scheduleEnabled}
+                      onChange={(e) => {
+                        setScheduleEnabled(e.target.checked);
+                        if (e.target.checked && !scheduledAt) {
+                          setScheduledAt(toLocalInput(new Date(Date.now() + 60 * 60 * 1000)));
+                        }
+                      }}
+                      className="w-4 h-4 accent-[hsl(var(--primary))]"
+                    />
+                    <Clock className="w-4 h-4 text-primary/70" />
+                    Schedule for later
+                  </label>
+                  {scheduleEnabled && (
+                    <input
+                      type="datetime-local"
+                      value={scheduledAt}
+                      min={toLocalInput(new Date())}
+                      onChange={(e) => setScheduledAt(e.target.value)}
+                      className="text-sm px-2.5 py-1.5 rounded-md border border-border bg-background text-foreground outline-none focus:border-primary"
+                    />
+                  )}
+                </div>
+
+                {/* Actions */}
+                <div className="flex gap-3 pt-1">
+                  <Button
+                    onClick={handleSaveDraft}
+                    disabled={isPublishing || postsLoading}
+                    variant="outline"
+                    className="flex-1 h-11 rounded-lg border-primary text-primary hover:bg-primary/5"
+                  >
+                    Save as Draft
+                  </Button>
+                  <Button
+                    onClick={handlePublish}
+                    disabled={
+                      isPublishing ||
+                      postsLoading ||
+                      selectedAccounts.length === 0 ||
+                      exceededPlatforms.length > 0
+                    }
+                    title={
+                      exceededPlatforms.length > 0
+                        ? 'Fix the character limit warnings first'
+                        : undefined
+                    }
+                    className="flex-1 h-11 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground gap-2"
+                  >
+                    {isPublishing ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        {scheduleEnabled ? 'Scheduling...' : 'Publishing...'}
+                      </>
+                    ) : scheduleEnabled ? (
+                      <>
+                        <Clock className="w-4 h-4" />
+                        Schedule Post
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4" />
+                        Publish Now
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             </div>
 
             {/* ===== Preview ===== */}
-            <div className="bg-card border border-border rounded-lg xl:sticky xl:top-6">
-              <div className="px-5 pt-5 pb-3 flex items-center justify-between border-b border-border">
+            <div className="bg-card border border-border rounded-xl shadow-sm xl:sticky xl:top-6 overflow-hidden">
+              <div className="px-5 pt-4 pb-3 flex items-center justify-between border-b border-border">
                 <div className="flex items-center gap-2">
                   <Eye className="w-4 h-4 text-primary/70" />
-                  <span className="text-sm font-medium text-foreground">Preview</span>
+                  <span className="text-sm font-semibold text-foreground">Preview</span>
                 </div>
                 {previewOverride && (
                   <span className="text-[11px] font-medium text-amber-700 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
@@ -1125,7 +1483,7 @@ export default function ComposePage() {
                 </div>
               )}
 
-              <div className="p-5">
+              <div className="p-5 max-h-[calc(100vh-14rem)] overflow-y-auto">
                 {selectedPlatforms.length === 0 ? (
                   <p className="text-sm text-muted-foreground text-center py-10">
                     Select a platform to preview your post

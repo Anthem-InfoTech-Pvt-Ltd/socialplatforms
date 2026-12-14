@@ -121,87 +121,103 @@ export default function HistoryPage() {
           {/* Posts List */}
           {filteredPosts.length > 0 ? (
             <div className="space-y-4">
-              {filteredPosts.map((post) => (
-                <div
-                  key={post.id}
-                  className="bg-card border border-border rounded-lg p-6 hover:border-primary/50 transition-colors"
-                >
-                  {/* Header */}
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex-1 flex gap-4 min-w-0">
-                      {post.mediaUrls?.[0] && (
-                        <img
-                          src={post.mediaUrls[0]}
-                          alt="post media"
-                          className="w-20 h-20 object-cover rounded-lg border border-border shrink-0"
-                        />
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <PostContent content={post.content} className="text-foreground text-sm mb-3" />
-                        <div className="flex flex-wrap gap-2">
-                          {post.platforms.map((platform) => (
-                            <span
-                              key={platform}
-                              className="inline-block text-xs px-2 py-1 bg-primary/10 text-primary rounded capitalize"
-                            >
-                              {platform}
-                            </span>
-                          ))}
+              {filteredPosts.map((post) => {
+                // The post type may not declare `error` yet, so read it defensively.
+                const failReason = (post as unknown as { error?: string | null }).error;
+
+                return (
+                  <div
+                    key={post.id}
+                    className="bg-card border border-border rounded-lg p-6 hover:border-primary/50 transition-colors"
+                  >
+                    {/* Header */}
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex-1 flex gap-4 min-w-0">
+                        {post.mediaUrls?.[0] && (
+                          <img
+                            src={post.mediaUrls[0]}
+                            alt="post media"
+                            className="w-20 h-20 object-cover rounded-lg border border-border shrink-0"
+                          />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <PostContent content={post.content} className="text-foreground text-sm mb-3" />
+                          <div className="flex flex-wrap gap-2">
+                            {post.platforms.map((platform) => (
+                              <span
+                                key={platform}
+                                className="inline-block text-xs px-2 py-1 bg-primary/10 text-primary rounded capitalize"
+                              >
+                                {platform}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-semibold border shrink-0 ${getStatusBadgeColor(
-                        post.status
-                      )}`}
-                    >
-                      {post.status.charAt(0).toUpperCase() + post.status.slice(1)}
-                    </span>
-                  </div>
-
-                  {/* Timestamps */}
-                  <div className="flex flex-wrap gap-4 text-xs text-muted-foreground mb-4 pt-4 border-t border-border">
-                    <span>Created: {new Date(post.createdAt).toLocaleString()}</span>
-                    {post.publishedAt && (
-                      <span>Published: {new Date(post.publishedAt).toLocaleString()}</span>
-                    )}
-                    {post.scheduledAt && (
-                      <span>Scheduled: {new Date(post.scheduledAt).toLocaleString()}</span>
-                    )}
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex gap-2">
-                    {post.status === 'draft' && (
-                      <Button
-                        onClick={() => router.push('/compose')}
-                        variant="outline"
-                        size="sm"
-                        className="border-primary text-primary hover:bg-primary/10"
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-semibold border shrink-0 ${getStatusBadgeColor(
+                          post.status
+                        )}`}
                       >
-                        Edit & Publish
-                      </Button>
+                        {post.status.charAt(0).toUpperCase() + post.status.slice(1)}
+                      </span>
+                    </div>
+
+                    {post.status === 'failed' && failReason && (
+                      <p className="mb-4 text-xs text-destructive bg-destructive/10 border border-destructive/30 rounded-md px-3 py-2">
+                        {failReason}
+                      </p>
                     )}
-                    <Button
-                      onClick={() => handleDelete(post.id)}
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive hover:bg-destructive/10"
-                    >
-                      Delete
-                    </Button>
+
+                    {/* Timestamps */}
+                    <div className="flex flex-wrap gap-4 text-xs text-muted-foreground mb-4 pt-4 border-t border-border">
+                      <span>Created: {new Date(post.createdAt).toLocaleString()}</span>
+                      {post.publishedAt && (
+                        <span>Published: {new Date(post.publishedAt).toLocaleString()}</span>
+                      )}
+                      {post.scheduledAt && (
+                        <span>Scheduled: {new Date(post.scheduledAt).toLocaleString()}</span>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex gap-2">
+                      {post.status === 'draft' && (
+                        <Button
+                          onClick={() => router.push(`/compose?draft=${post.id}`)}
+                          variant="outline"
+                          size="sm"
+                          className="border-primary text-primary hover:bg-primary/10"
+                        >
+                          Edit & Publish
+                        </Button>
+                      )}
+                      <Button
+                        onClick={() => handleDelete(post.id)}
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:bg-destructive/10"
+                      >
+                        Delete
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div className="bg-card border border-border rounded-lg p-12 text-center">
               <p className="text-muted-foreground mb-4">
-                {filter === 'all'
-                  ? 'No posts yet. Create your first post!'
-                  : `No ${filter} posts found.`}
+                {isLoading
+                  ? 'Loading posts...'
+                  : filter === 'all'
+                    ? 'No posts yet. Create your first post!'
+                    : `No ${filter} posts found.`}
               </p>
-              <Button className="bg-primary hover:bg-primary/90 text-primary-foreground">
+              <Button
+                onClick={() => router.push('/compose')}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground"
+              >
                 Create Post
               </Button>
             </div>

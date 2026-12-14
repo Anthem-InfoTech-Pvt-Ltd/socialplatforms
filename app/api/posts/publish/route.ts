@@ -2,6 +2,7 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { publishToDevto } from '@/lib/social/devto'
 import { publishToMastodon } from '@/lib/social/mastodon'
+import { createClient } from '@supabase/supabase-js'
 
 const INSTAGRAM_CAPTION_LIMIT = 2200
 const THREADS_CAPTION_LIMIT = 500
@@ -172,7 +173,19 @@ function resolveContentForPlatform(
 export async function POST(request: Request) {
   const { postId, accountIds } = await request.json()
 
-  const supabase = await createServerSupabaseClient()
+  // Cron has no user session, so it authenticates with a shared secret
+  // and uses the service-role client (bypasses RLS).
+  const isCron =
+    !!process.env.OTP_SECRET &&
+    request.headers.get('x-cron-secret') === process.env.OTP_SECRET
+
+  const supabase = isCron
+    ? createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!,
+        { auth: { persistSession: false } }
+      )
+    : await createServerSupabaseClient()
 
   // Fetch post
   const { data: post, error: postError } = await supabase
@@ -866,16 +879,26 @@ export async function POST(request: Request) {
     }
   }
 
-  // Update post status
+   const allFailed = results.length > 0 && results.every((r) => !r.success)
+  const failures = results.filter((r) => !r.success)
+
   await supabase
     .from('posts')
-    .update({
-      status: 'published',
-      published_at: new Date().toISOString(),
-    })
+    .update(
+      allFailed
+        ? {
+            status: 'failed',
+            error: failures.map((f) => `${f.platform ?? 'account'}: ${f.error}`).join(' | '),
+          }
+        : {
+            status: 'published',
+            published_at: new Date().toISOString(),
+            error: failures.length > 0
+              ? failures.map((f) => `${f.platform ?? 'account'}: ${f.error}`).join(' | ')
+              : null,
+          }
+    )
     .eq('id', postId)
-
-  const allFailed = results.length > 0 && results.every((r) => !r.success)
 
   return Response.json({
     success: !allFailed,
