@@ -12,6 +12,8 @@ const BLUESKY_MAX_IMAGE_BYTES = 976 * 1024 // Bluesky blob limit is ~1MB per ima
 const BLUESKY_MAX_IMAGES = 4
 const BSKY = 'https://bsky.social'
 
+export const maxDuration = 60
+
 // Helper function — Convert HTML to plain text
 function htmlToPlainText(html: string): string {
   return html
@@ -181,10 +183,10 @@ export async function POST(request: Request) {
 
   const supabase = isCron
     ? createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!,
-        { auth: { persistSession: false } }
-      )
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } }
+    )
     : await createServerSupabaseClient()
 
   // Fetch post
@@ -367,6 +369,28 @@ export async function POST(request: Request) {
             || 'Instagram container creation failed'
           )
         }
+
+        // ===== YE NAYA BLOCK ADD KARO =====
+        let ready = false
+        for (let i = 0; i < 10; i++) {
+          const statusRes = await fetch(
+            `https://graph.facebook.com/v18.0/${containerData.id}?fields=status_code,status&access_token=${account.access_token}`
+          )
+          const statusData = await statusRes.json()
+
+          if (statusData.status_code === 'FINISHED') {
+            ready = true
+            break
+          }
+          if (statusData.status_code === 'ERROR' || statusData.status_code === 'EXPIRED') {
+            throw new Error(`Instagram media processing failed: ${statusData.status || statusData.status_code}`)
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2000))
+        }
+        if (!ready) {
+          throw new Error('Instagram media not ready after waiting')
+        }
+        // ===== BLOCK END =====
 
         // Step 2: publish the container
         const publishRes = await fetch(
@@ -879,7 +903,7 @@ export async function POST(request: Request) {
     }
   }
 
-   const allFailed = results.length > 0 && results.every((r) => !r.success)
+  const allFailed = results.length > 0 && results.every((r) => !r.success)
   const failures = results.filter((r) => !r.success)
 
   await supabase
@@ -887,16 +911,16 @@ export async function POST(request: Request) {
     .update(
       allFailed
         ? {
-            status: 'failed',
-            error: failures.map((f) => `${f.platform ?? 'account'}: ${f.error}`).join(' | '),
-          }
+          status: 'failed',
+          error: failures.map((f) => `${f.platform ?? 'account'}: ${f.error}`).join(' | '),
+        }
         : {
-            status: 'published',
-            published_at: new Date().toISOString(),
-            error: failures.length > 0
-              ? failures.map((f) => `${f.platform ?? 'account'}: ${f.error}`).join(' | ')
-              : null,
-          }
+          status: 'published',
+          published_at: new Date().toISOString(),
+          error: failures.length > 0
+            ? failures.map((f) => `${f.platform ?? 'account'}: ${f.error}`).join(' | ')
+            : null,
+        }
     )
     .eq('id', postId)
 
