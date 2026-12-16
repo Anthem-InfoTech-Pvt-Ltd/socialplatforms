@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'SocialPosts - Social Media Dashboard',
+  title: 'Social Posts - Social Media Dashboard',
   description: 'Manage all your social media accounts in one place',
   generator: 'v0.app',
   icons: {
