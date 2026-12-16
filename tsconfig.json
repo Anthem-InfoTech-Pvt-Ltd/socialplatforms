@@ -34,7 +34,7 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
-  ],
+, "../../new-carpbook/post-templates.tsx"  ],
   "exclude": [
     "node_modules"
   ]
