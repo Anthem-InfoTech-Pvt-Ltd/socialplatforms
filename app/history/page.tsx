@@ -374,9 +374,10 @@ export default function HistoryPage() {
                             </span>
                           </div>
 
+                          {/* line-clamp-3 hata diya: Show more/less PostContent khud handle karta hai */}
                           <PostContent
                             content={post.content}
-                            className="text-foreground text-sm mb-2.5 line-clamp-3"
+                            className="text-foreground text-sm mb-2.5"
                           />
 
                           {/* Platforms */}
