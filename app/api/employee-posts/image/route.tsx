@@ -335,7 +335,7 @@ export async function POST(request: Request) {
       name,
       designation: clean(body.designation, 60),
       headline: clean(body.headline, 40) || occasion.defaultHeadline,
-      subline: clean(body.subline, 110),
+      subline: clean(body.subline, 200),
       badge: occasion.needsBadge ? clean(body.badge, 20) : '',
       photo,
       logo: logo.uri,

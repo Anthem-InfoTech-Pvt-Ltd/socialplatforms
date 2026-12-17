@@ -668,7 +668,8 @@ export function Navy(d: CardData): ReactElement {
   const hd = textStyle(styles, 'headline', u(d.headline.length > 22 ? 26 : 32), SANS)
   const nm = textStyle(styles, 'name', u(d.name.length > 24 ? 44 : d.name.length > 16 ? 54 : 64), SANS)
   const rl = textStyle(styles, 'role', u(26), SANS)
-  const ms = textStyle(styles, 'message', u(28), SANS)
+  const msLen = d.subline.length
+  const ms = textStyle(styles, 'message', u(msLen > 150 ? 25 : msLen > 100 ? 27 : 30), SANS)
 
   const P = 410 // photo ring size (design px)
   const photoLeft = 64
@@ -679,8 +680,8 @@ export function Navy(d: CardData): ReactElement {
       {/* background image (public/image/temp/bg/bg-2.jpg) */}
       {bg ? <img src={bg} width={w} height={h} style={{ position: 'absolute', top: 0, left: 0 }} /> : null}
 
-      {/* soft dark fade on the left so text is always readable */}
-      <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, display: 'flex', background: 'linear-gradient(90deg, rgba(6,14,40,0.45) 0%, rgba(6,14,40,0) 60%)' }} />
+      {/* dark overlay: background image ki visibility kam karta hai, text saaf dikhta hai */}
+      <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, display: 'flex', background: 'linear-gradient(90deg, rgba(5,12,36,0.72) 0%, rgba(5,12,36,0.58) 55%, rgba(5,12,36,0.42) 100%)' }} />
 
       {/* logo */}
       <div style={{ position: 'absolute', top: u(48), left: u(56), display: 'flex' }}>
@@ -690,7 +691,7 @@ export function Navy(d: CardData): ReactElement {
       {/* script title + headline */}
       <div style={{ position: 'absolute', left: u(64), top: oy + u(150), width: u(540), display: 'flex', flexDirection: 'column' }}>
         {words.map((wd, i) => (
-          <div key={i} style={{ display: 'flex', ...sc, fontWeight: 700, color: pale, lineHeight: 1.05, textShadow: `0 ${u(4)}px ${u(26)}px ${rgba(gold, 0.35)}` }}>
+          <div key={i} style={{ display: 'flex', ...sc, fontWeight: 700, color: '#FFE9A8', lineHeight: 1.05, textShadow: `0 ${u(3)}px ${u(14)}px rgba(0,0,0,0.65), 0 0 ${u(30)}px ${rgba(gold, 0.35)}` }}>
             {wd}
           </div>
         ))}
@@ -723,15 +724,15 @@ export function Navy(d: CardData): ReactElement {
       ) : null}
 
       {/* name, designation, message */}
-      <div style={{ position: 'absolute', left: u(520), top: oy + u(555), width: u(500), height: u(360), display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-        <div style={{ display: 'flex', ...nm, fontWeight: 700, color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: u(2), lineHeight: 1.1 }}>{d.name}</div>
-        <div style={{ display: 'flex', width: u(90), height: 3, background: gold, marginTop: u(18) }} />
+      <div style={{ position: 'absolute', left: u(510), top: oy + u(500), width: u(520), height: u(450), display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', ...nm, fontWeight: 700, color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: u(2), lineHeight: 1.1, textShadow: `0 ${u(3)}px ${u(14)}px rgba(0,0,0,0.7)` }}>{d.name}</div>
+        <div style={{ display: 'flex', width: u(90), height: 3, background: gold, marginTop: u(16) }} />
         {d.designation ? (
-          <div style={{ display: 'flex', marginTop: u(16), ...rl, color: gold, letterSpacing: u(4), textTransform: 'uppercase' }}>{d.designation}</div>
+          <div style={{ display: 'flex', marginTop: u(14), ...rl, color: '#F3D98B', fontWeight: 700, letterSpacing: u(4), textTransform: 'uppercase', textShadow: `0 ${u(2)}px ${u(8)}px rgba(0,0,0,0.6)` }}>{d.designation}</div>
         ) : null}
         {d.subline ? (
-          <div style={{ display: 'flex', marginTop: u(26), paddingLeft: u(20), borderLeft: `${u(4)}px solid ${rgba(gold, 0.7)}` }}>
-            <div style={{ display: 'flex', ...ms, color: '#D6E0F7', lineHeight: 1.4 }}>{d.subline}</div>
+          <div style={{ display: 'flex', marginTop: u(22), padding: `${u(16)}px ${u(20)}px`, borderRadius: u(10), background: 'rgba(5,12,36,0.62)', borderLeft: `${u(5)}px solid ${gold}` }}>
+            <div style={{ display: 'flex', ...ms, color: '#FFFFFF', lineHeight: 1.45 }}>{d.subline}</div>
           </div>
         ) : null}
       </div>

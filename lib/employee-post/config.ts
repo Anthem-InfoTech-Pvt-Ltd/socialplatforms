@@ -100,6 +100,7 @@ export interface Occasion {
   emoji: string
   defaultHeadline: string
   defaultSubline: string
+  templateSublines?: Partial<Record<TemplateId, string>> // longer default message for specific templates
   needsBadge?: boolean
   badgeFromJoining?: boolean // true = badge is auto-filled from the joining date (work anniversary only)
   enabled?: boolean // false = hidden from the occasion list (data is kept)
@@ -133,6 +134,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   birthday: {
     id: 'birthday', label: 'Birthday', description: 'Birthday wishes', emoji: '🎂',
     defaultHeadline: 'Happy Birthday', defaultSubline: 'Wishing you a fantastic year ahead!',
+    templateSublines: {
+      navy: 'Wishing you a day full of joy, laughter and sweet surprises. May this new year bring you good health, success and many happy moments!',
+    },
     defaultBg: 'sunset', defaultDecor: 'confetti', defaultLayout: 'centered',
     aiBrief: 'Birthday wishes for a team member',
     aiAngles: '1) heartfelt wishes, 2) fun and light-hearted, 3) appreciation for what they bring to the team. Never mention or guess their age.',
@@ -163,6 +167,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   marriage: {
     id: 'marriage', label: 'Marriage Anniversary', description: 'Wedding milestone', emoji: '💍', needsBadge: true,
     defaultHeadline: 'Marriage Anniversary', defaultSubline: 'Wishing you a lifetime of love and happiness together!',
+    templateSublines: {
+      navy: 'Wishing you both a lifetime of love, laughter and togetherness. May every year bring you closer and fill your home with happiness and peace.',
+    },
     defaultBg: 'rose', defaultDecor: 'rings', defaultLayout: 'centered',
     aiBrief: "Wishing a team member a happy marriage anniversary. Keep it warm, respectful and personal-but-professional. Do not invent the spouse's name.",
     aiAngles: '1) heartfelt wishes for love and happiness, 2) celebrating togetherness and the journey, 3) short and elegant greeting. Mention years of marriage ONLY if given in the details.',

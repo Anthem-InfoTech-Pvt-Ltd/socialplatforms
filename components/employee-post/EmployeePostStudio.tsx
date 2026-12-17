@@ -338,7 +338,7 @@ export function EmployeePostStudio() {
   const [badgeEdit, setBadgeEdit] = useState<string | null>(null)
   const [scriptEdit, setScriptEdit] = useState<string | null>(null)
   const headline = headlineEdit ?? occasion.defaultHeadline
-  const subline = sublineEdit ?? occasion.defaultSubline
+  const subline = sublineEdit ?? occasion.templateSublines?.[templateId] ?? occasion.defaultSubline
   const script = scriptEdit ?? OCCASION_SCRIPT[occasionId]
   // Work anniversary: auto-filled from the joining date. Marriage anniversary: typed by hand.
   const badge = occasion.needsBadge
@@ -401,7 +401,7 @@ export function EmployeePostStudio() {
   }[] = [
       { key: 'script', value: script, onValue: setScriptEdit, maxLength: 30, placeholder: 'e.g. Congratulations' },
       { key: 'headline', value: headline, onValue: setHeadlineEdit, maxLength: 40, placeholder: 'Headline' },
-      { key: 'message', value: subline, onValue: setSublineEdit, maxLength: 110, placeholder: 'Message' },
+      { key: 'message', value: subline, onValue: setSublineEdit, maxLength: 200, placeholder: 'Message' },
       { key: 'name', note: 'Name text is changed in step 3 (Employee).' },
       { key: 'role', note: 'Designation text is changed in step 3 (Employee).' },
     ]
