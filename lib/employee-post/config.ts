@@ -145,17 +145,17 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   },
   anniversary: {
     id: 'anniversary', label: 'Work Anniversary', description: 'Years at the company', emoji: '🎊', needsBadge: true,
-    defaultHeadline: 'Happy Work Anniversary', defaultSubline: 'Thank you for everything you do!',
+    defaultHeadline: 'Work Anniversary', defaultSubline: 'Thank you for everything you do!',
     defaultBg: 'purple', defaultDecor: 'burst', defaultLayout: 'centered',
     aiBrief: "Celebrating a team member's work anniversary at the company",
     aiAngles: '1) gratitude for the journey, 2) celebrating growth and commitment, 3) short and punchy congratulations. Mention years ONLY if given in the details.',
     captions: [
       ({ first, years, company, tag }) =>
-        `🎊 Happy Work Anniversary, ${first}!\n\n${years ? `Today marks ${years} with ${company}.` : `Today we celebrate your journey with ${company}.`} Thank you for your dedication, hard work and the positivity you bring every single day.\n\nHere's to many more milestones together! 🚀\n\n${tag} #WorkAnniversary #Milestone #Teamwork`,
+        `🎊 Work Anniversary, ${first}!\n\n${years ? `Today marks ${years} with ${company}.` : `Today we celebrate your journey with ${company}.`} Thank you for your dedication, hard work and the positivity you bring every single day.\n\nHere's to many more milestones together! 🚀\n\n${tag} #WorkAnniversary #Milestone #Teamwork`,
       ({ first, name, years, company, tag }) =>
         `Milestone alert! 🏆\n\nCongratulations to ${name} on ${years ? `completing ${years} at ${company}` : `another year at ${company}`}. Your commitment makes a real difference to our team.\n\nThank you, ${first}! 💙\n\n${tag} #WorkAnniversary #ThankYou`,
       ({ first, years, company, tag }) =>
-        `Cheers to you, ${first}! 🥂 ${years ? `${cap(years)} at ${company}` : 'Another year of great work'}, and we're so glad you're part of the team. Happy Work Anniversary!\n\n${tag} #WorkAnniversary`,
+        `Cheers to you, ${first}! 🥂 ${years ? `${cap(years)} at ${company}` : 'Another year of great work'}, and we're so glad you're part of the team. Work Anniversary!\n\n${tag} #WorkAnniversary`,
     ],
   },
   promotion: {

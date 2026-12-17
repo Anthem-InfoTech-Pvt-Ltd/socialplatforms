@@ -6,6 +6,9 @@ import { textStyle } from './fonts'
 
 const SANS = 'Inter'
 const SCRIPT = 'Dancing Script'
+// Reference design me name/designation serif font me hai. Agar fonts.ts me koi serif font
+// load karte ho (jaise 'Playfair Display' / 'Libre Baskerville'), to yahan uska naam likh do.
+const NAME_FONT = SANS
 
 // Cream template image sizes (fraction of canvas width). Tweak to taste.
 const BALLOON_TR_W = 0.32 // top-right   (public/image/temp/balloon/1.png)
@@ -33,8 +36,8 @@ const nameSize = (n: string, base: number) => (n.length > 24 ? base - 16 : n.len
 
 /* ---------- blocks ---------- */
 
-// The photo fills the whole shape and has its own rounded corners, so it can never
-// poke out of a circle/rounded frame. The border is drawn as a ring on top of it.
+// The photo fills the whole shape and is clipped by the outer container (overflow hidden +
+// borderRadius), so it is always a perfect circle / rounded frame. Border is a ring on top.
 export function Photo({
   photo, name, size, radius, bw, bc, color, shadow,
 }: {
@@ -50,6 +53,7 @@ export function Photo({
         width: size,
         height: size,
         borderRadius: r,
+        overflow: 'hidden',
         background: '#CBD5E1',
         // Satori throws on `boxShadow: undefined`, so only add it when there is a value.
         ...(shadow ? { boxShadow: shadow } : {}),
@@ -85,51 +89,202 @@ function LogoPill({ d, height, maxW = 220 }: { d: CardData; height: number; maxW
 
 /* ---------- 1. Corporate Blue ---------- */
 
+// Ribbon SVG (text ke bina; text neeche letters se curve pe lagta hai)
+const RIBBON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="740" height="370" viewBox="0 0 740 370">
+<defs>
+<linearGradient id="tailBlue" x1="0" y1="0" x2="0.9" y2="0.8"><stop offset="0" stop-color="#07334F"/><stop offset=".48" stop-color="#082F4B"/><stop offset="1" stop-color="#031F35"/></linearGradient>
+<linearGradient id="frontBlue" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#062B45"/><stop offset=".24" stop-color="#07334F"/><stop offset=".55" stop-color="#092F49"/><stop offset=".82" stop-color="#062A43"/><stop offset="1" stop-color="#041F34"/></linearGradient>
+<linearGradient id="frontShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A3A58" stop-opacity=".28"/><stop offset=".7" stop-color="#001A2B" stop-opacity=".02"/><stop offset="1" stop-color="#001522" stop-opacity=".34"/></linearGradient>
+<linearGradient id="curl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3C59"/><stop offset=".42" stop-color="#031D30"/><stop offset="1" stop-color="#010F1C"/></linearGradient>
+</defs>
+<path fill="url(#tailBlue)" d="M184 181 C143 190 92 204 46 192 C62 208 86 220 116 227 C101 243 83 258 67 269 C124 266 197 243 260 222 L249 190 C224 185 202 182 184 181 Z"/>
+<path fill="url(#tailBlue)" d="M556 181 C597 190 648 204 694 192 C678 208 654 220 624 227 C639 243 657 258 673 269 C616 266 543 243 480 222 L491 190 C516 185 538 182 556 181 Z"/>
+<path d="M181 185 C204 187 235 188 258 199 L261 221 C237 211 210 211 184 220 Z" fill="#041D30" opacity=".78"/>
+<path d="M559 185 C536 187 505 188 482 199 L479 221 C503 211 530 211 556 220 Z" fill="#041D30" opacity=".78"/>
+<path fill="url(#frontBlue)" d="M148 132 C191 105 270 91 370 91 C470 91 549 105 597 132 C598 136 596 142 594 149 L563 210 C560 218 552 222 541 220 C493 207 438 184 370 184 C302 184 247 207 199 220 C188 222 180 218 177 210 L151 149 C148 142 146 136 148 132 Z"/>
+<path fill="url(#frontShade)" d="M148 132 C191 105 270 91 370 91 C470 91 549 105 597 132 C598 136 596 142 594 149 L563 210 C560 218 552 222 541 220 C493 207 438 184 370 184 C302 184 247 207 199 220 C188 222 180 218 177 210 L151 149 C148 142 146 136 148 132 Z"/>
+<path d="M177 207 C192 198 219 191 244 191 C252 191 258 194 260 200 L261 221 C239 213 211 215 190 220 C181 219 177 214 177 207 Z" fill="url(#curl)"/>
+<path d="M563 207 C548 198 521 191 496 191 C488 191 482 194 480 200 L479 221 C501 213 529 215 550 220 C559 219 563 214 563 207 Z" fill="url(#curl)"/>
+<path d="M181 214 C198 202 230 195 257 199" fill="none" stroke="#1A526E" stroke-width="1.2" opacity=".72"/>
+<path d="M559 214 C542 202 510 195 483 199" fill="none" stroke="#1A526E" stroke-width="1.2" opacity=".72"/>
+<path d="M182 215 C205 224 237 214 260 221" fill="none" stroke="#010F1B" stroke-width="1.4" opacity=".9"/>
+<path d="M558 215 C535 224 503 214 480 221" fill="none" stroke="#010F1B" stroke-width="1.4" opacity=".9"/>
+</svg>`
+const RIBBON_URI = `data:image/svg+xml;utf8,${encodeURIComponent(RIBBON_SVG)}`
+
+// Arial Bold ke hisaab se approx letter width (em me)
+const charW = (c: string) => (c === ' ' ? 0.28 : c === 'W' ? 0.95 : c === 'M' ? 0.83 : c === 'I' ? 0.28 : c === 'O' || c === 'Q' || c === 'G' ? 0.78 : 0.7)
+
 export function Corporate(d: CardData): ReactElement {
   const { w, h, styles } = d
-  const blue = '#1E6FBF', navy = '#0F2F5F', pink = '#D63384'
-  const big = ordinal(d.badge)
-  const P = 420
-  const cx = w - 64 - 125
+  const blue = '#1673C8', navy = '#0F3B6B', sky = '#1E9BE8', pink = '#D6247F'
 
-  const sc = textStyle(styles, 'script', 84, SCRIPT)
-  const hd = textStyle(styles, 'headline', 50, SANS)
-  const nm = textStyle(styles, 'name', nameSize(d.name, 52), SANS)
-  const rl = textStyle(styles, 'role', 30, SANS)
-  const ms = textStyle(styles, 'message', 30, SANS)
+  // Design 736x736 space me bana hai, canvas ke hisaab se scale hota hai
+  const s = w / 736
+  const u = (n: number) => Math.round(n * s)
+  const oy = Math.max(0, Math.round((h - 736 * s) / 2))
+
+  const num = d.badge ? ordinal(d.badge).match(/^(\d+)(\D+)$/) : null
+  const words = d.headline.trim().split(/\s+/).filter(Boolean)
+  const small = num ? (words.length > 1 ? words[0] : d.headline) : ''
+  const script = /[!.?]$/.test(d.script) ? d.script : `${d.script}!`
+
+  const sc = textStyle(styles, 'script', u(d.script.length > 16 ? 58 : 72), SCRIPT)
+  const hd = textStyle(styles, 'headline', u(40), SANS)
+  const hdBig = textStyle(styles, 'headline', u(d.headline.length > 16 ? 46 : 62), SANS)
+  const nm = textStyle(styles, 'name', u(d.name.length > 22 ? 32 : 40), NAME_FONT)
+  const rl = textStyle(styles, 'role', u(23), NAME_FONT)
+  const ms = textStyle(styles, 'message', u(21), SANS)
+
+  // ----- Big number: digit ka neeche ka hissa ribbon ke peeche jaata hai (reference jaisa) -----
+  const single = num ? num[1].length === 1 : true
+  const fsNum = single ? 200 : 150 // design px
+  const sufSize = 54
+  const numTop = Math.round(338 - 0.864 * fsNum) // glyph bottom ~ y=338 (ribbon ke andar)
+  const sufMt = Math.round(0.137 * (fsNum - sufSize)) // suffix ka top digit ke top se align
+
+  // ----- Ribbon -----
+  // SVG (740x370 units) ko RK scale par stage me rakha hai
+  const RK = 0.51
+  const rk = RK * s
+  const rLeft = u(17)
+  const rTop = u(240)
+  const label = (d.label || '').toUpperCase()
+  const chars = label.split('')
+  const totalW = chars.reduce((a, c) => a + charW(c), 0) || 1
+  const unit = 355 / totalW // svg units per em-width
+  const fs = Math.min(31, unit) // svg units
+  let acc = 0
+  const ribbonLetters = chars.map((ch) => {
+    const wd = charW(ch) * unit
+    const xc = 370 - 355 / 2 + acc + wd / 2
+    acc += wd
+    const t = (xc - 190) / 360
+    const y = 164 - 90 * t * (1 - t) // curve: M190 164 Q370 119 550 164
+    const deg = (Math.atan(-0.25 * (1 - 2 * t)) * 180) / Math.PI
+    return { ch, xc, y, deg, wd }
+  })
+
+  const quote = { fontSize: u(60), fontWeight: 700, color: navy, lineHeight: 1 }
 
   return (
-    <div style={{ position: 'relative', width: w, height: h, display: 'flex', background: 'linear-gradient(135deg,#FFFFFF 0%,#E3EBF5 100%)', color: navy, fontFamily: SANS }}>
-      <div style={{ position: 'absolute', top: 0, right: 64, width: 250, height: Math.round(h * 0.62), display: 'flex', background: blue, borderRadius: '0 0 125px 125px' }} />
-      <div style={{ position: 'absolute', top: 40, right: 64, width: 250, display: 'flex', justifyContent: 'center' }}>
-        <LogoPill d={d} height={52} maxW={190} />
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: 'linear-gradient(135deg,#FFFFFF 0%,#EDF1F7 100%)', color: navy, fontFamily: SANS }}>
+      {/* background diagonal bands */}
+      <div style={{ position: 'absolute', left: u(-120), top: oy + u(60), width: u(560), height: u(130), display: 'flex', background: 'rgba(205,216,232,0.45)', transform: 'rotate(-35deg)' }} />
+      <div style={{ position: 'absolute', left: u(60), top: oy + u(210), width: u(560), height: u(90), display: 'flex', background: 'rgba(214,224,238,0.40)', transform: 'rotate(-35deg)' }} />
+      <div style={{ position: 'absolute', left: u(190), top: oy + u(330), width: u(520), height: u(110), display: 'flex', background: 'rgba(222,230,242,0.45)', transform: 'rotate(-35deg)' }} />
+
+      {/* bottom waves */}
+      <div style={{ position: 'absolute', left: 0, bottom: 0, display: 'flex' }}>
+        <svg width={w} height={u(170)} viewBox="0 0 736 170" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M0 78 C120 30 220 34 330 78 C440 122 560 120 736 58 L736 170 L0 170 Z" fill="#C9DCEB" />
+          <path d="M0 112 C150 68 260 92 380 118 C500 144 620 132 736 100 L736 170 L0 170 Z" fill="#E1ECF5" />
+        </svg>
       </div>
-      <div style={{ position: 'absolute', left: cx - P / 2, top: 190, display: 'flex' }}>
-        <Photo photo={d.photo} name={d.name} size={P} radius={P} bw={10} bc="#FFFFFF" color={blue} shadow={`0 0 0 8px ${blue}`} />
+      {/* bottom-right outline circle */}
+      <div style={{ position: 'absolute', right: u(-70), bottom: u(-45), width: u(190), height: u(190), borderRadius: u(190), display: 'flex', border: `${Math.max(2, u(3))}px solid ${sky}` }} />
+      {/* bottom-left dotted column */}
+      <div style={{ position: 'absolute', left: u(14), bottom: u(36), display: 'flex', flexDirection: 'column', gap: u(8) }}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} style={{ display: 'flex', width: u(4), height: u(4), borderRadius: u(4), background: sky }} />
+        ))}
       </div>
 
-      <div style={{ position: 'absolute', left: 64, top: 56, width: 570, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', ...sc, fontWeight: 700, color: pink, lineHeight: 1.1 }}>{d.script}</div>
-        <div style={{ display: 'flex', marginTop: 6, ...hd, fontWeight: 700, color: blue, textTransform: 'uppercase', lineHeight: 1.1 }}>{d.headline}</div>
-        {big ? <div style={{ display: 'flex', fontSize: 180, fontWeight: 700, color: blue, lineHeight: 1.05 }}>{big}</div> : null}
-        <div style={{ display: 'flex', marginTop: big ? 6 : 26 }}>
-          <div style={{ display: 'flex', padding: '12px 34px', borderRadius: 8, background: navy, color: '#FFFFFF', fontSize: 28, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase' }}>
-            {d.label}
+      {/* right blue pillar */}
+      <div style={{ position: 'absolute', left: u(555), top: 0, width: u(163), height: oy + u(480), display: 'flex', background: 'linear-gradient(180deg,#1E7FD0 0%,#1665B2 100%)', borderRadius: `0 0 ${u(82)}px ${u(82)}px` }} />
+
+      {/* stage */}
+      <div style={{ position: 'absolute', left: 0, top: oy, width: w, height: u(736), display: 'flex' }}>
+        {/* small plus (top-left) */}
+        <div style={{ position: 'absolute', left: u(38), top: u(26), width: u(18), height: u(18), display: 'flex' }}>
+          <div style={{ position: 'absolute', left: 0, top: u(7), width: u(18), height: u(4), display: 'flex', background: sky }} />
+          <div style={{ position: 'absolute', left: u(7), top: 0, width: u(4), height: u(18), display: 'flex', background: sky }} />
+        </div>
+
+        {/* dotted column */}
+        <div style={{ position: 'absolute', left: u(507), top: u(45), display: 'flex', flexDirection: 'column', gap: u(9) }}>
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <div key={i} style={{ display: 'flex', width: u(5), height: u(5), borderRadius: u(5), background: sky }} />
+          ))}
+        </div>
+
+        {/* logo (pillar ke upar, bada) */}
+        <div style={{ position: 'absolute', left: u(555), top: u(26), width: u(163), display: 'flex', justifyContent: 'center' }}>
+          <LogoImg d={d} height={u(72)} maxW={u(140)} color="#FFFFFF" />
+        </div>
+
+        {/* script title */}
+        <div style={{ position: 'absolute', left: u(40), top: u(46), width: u(480), display: 'flex', ...sc, fontWeight: 700, color: pink, lineHeight: 1.1 }}>{script}</div>
+
+        {/* HAPPY + big ordinal (ya sirf headline agar badge nahi hai) */}
+        {num ? (
+          <>
+            <div style={{ position: 'absolute', left: u(40), top: u(140), width: u(330), display: 'flex', justifyContent: 'center', ...hd, fontWeight: 700, color: blue, textTransform: 'uppercase', letterSpacing: u(2), lineHeight: 1.1 }}>{small}</div>
+            <div style={{ position: 'absolute', left: u(40), top: u(numTop), width: u(330), display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
+              <div style={{ display: 'flex', fontSize: u(fsNum), fontWeight: 700, color: blue, lineHeight: 1, textShadow: `0 ${u(8)}px ${u(14)}px rgba(15,59,107,0.28)` }}>{num[1]}</div>
+              <div style={{ display: 'flex', marginTop: u(sufMt), marginLeft: u(8), fontSize: u(sufSize), fontWeight: 700, color: blue, lineHeight: 1 }}>{num[2]}</div>
+            </div>
+          </>
+        ) : (
+          <div style={{ position: 'absolute', left: u(40), top: u(170), width: u(400), display: 'flex', justifyContent: 'center', textAlign: 'center', ...hdBig, fontWeight: 700, color: blue, textTransform: 'uppercase', lineHeight: 1.1 }}>{d.headline}</div>
+        )}
+
+        {/* ribbon (number ke upar) */}
+        <img src={RIBBON_URI} width={u(Math.round(740 * RK))} height={u(Math.round(370 * RK))} style={{ position: 'absolute', left: rLeft, top: rTop }} />
+        {ribbonLetters.map((l, i) =>
+          l.ch === ' ' ? null : (
+            <div
+              key={i}
+              style={{
+                position: 'absolute',
+                left: rLeft + l.xc * rk - fs * rk * 0.6,
+                top: rTop + l.y * rk - fs * rk * 0.8,
+                width: fs * rk * 1.2,
+                height: fs * rk,
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'flex-start',
+                fontSize: fs * rk,
+                lineHeight: 1,
+                fontWeight: 700,
+                color: '#FFFFFF',
+                transform: `rotate(${l.deg}deg)`,
+                transformOrigin: '50% 80%',
+              }}
+            >
+              {l.ch}
+            </div>
+          )
+        )}
+
+        {/* photo: outer faint ring + light-blue ring + glow + white gap */}
+        <div style={{ position: 'absolute', left: u(378), top: u(131), width: u(324), height: u(324), borderRadius: u(324), display: 'flex', border: `${Math.max(2, u(2))}px solid ${rgba(sky, 0.35)}` }} />
+        <div style={{ position: 'absolute', left: u(390), top: u(143), width: u(300), height: u(300), borderRadius: u(300), display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#FFFFFF', border: `${Math.max(5, u(7))}px solid ${sky}`, boxShadow: `0 0 ${u(26)}px rgba(30,155,232,0.6)` }}>
+          <Photo photo={d.photo} name={d.name} size={u(262)} radius={u(262)} bw={0} bc="#FFFFFF" color={blue} />
+        </div>
+
+        {/* name + designation */}
+        <div style={{ position: 'absolute', left: u(15), top: u(420), width: u(385), display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', ...nm, fontWeight: 700, color: blue, textTransform: 'uppercase', lineHeight: 1.1, letterSpacing: u(1) }}>{d.name}</div>
+          {d.designation ? <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', marginTop: u(8), ...rl, color: '#334155' }}>{`(${d.designation})`}</div> : null}
+        </div>
+
+        {/* message: quote marks text ke corners par (text ke saath move karte hain) */}
+        {d.subline ? (
+          <div style={{ position: 'absolute', left: u(30), top: u(520), width: u(676), height: u(140), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ position: 'relative', display: 'flex', maxWidth: u(690), padding: `${u(6)}px ${u(44)}px` }}>
+              <div style={{ position: 'absolute', left: 0, top: u(-14), display: 'flex', ...quote }}>{'“'}</div>
+              <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', ...ms, lineHeight: 1.35, color: '#475569' }}>{d.subline}</div>
+              <div style={{ position: 'absolute', right: 0, bottom: u(-34), display: 'flex', ...quote }}>{'”'}</div>
+            </div>
           </div>
-        </div>
-        <div style={{ display: 'flex', marginTop: 30, ...nm, fontWeight: 700, color: blue, textTransform: 'uppercase', lineHeight: 1.1 }}>{d.name}</div>
-        {d.designation ? <div style={{ display: 'flex', marginTop: 8, ...rl, color: '#475569' }}>{d.designation}</div> : null}
+        ) : null}
       </div>
 
-      {d.subline ? (
-        <div style={{ position: 'absolute', left: 64, right: 64, bottom: 120, display: 'flex', justifyContent: 'center', textAlign: 'center', ...ms, lineHeight: 1.4, color: '#334155' }}>
-          {`“ ${d.subline} ”`}
-        </div>
-      ) : null}
-
-      <div style={{ position: 'absolute', left: 64, right: 64, bottom: 44, display: 'flex', alignItems: 'center', gap: 22 }}>
+      {/* site */}
+      <div style={{ position: 'absolute', left: u(110), width: u(516), bottom: u(24), display: 'flex', alignItems: 'center', gap: u(16) }}>
         <div style={{ display: 'flex', flex: 1, height: 2, background: '#94A3B8' }} />
-        <div style={{ display: 'flex', fontSize: 26, color: navy }}>{d.site}</div>
+        <div style={{ display: 'flex', fontSize: u(22), color: '#334155' }}>{d.site}</div>
         <div style={{ display: 'flex', flex: 1, height: 2, background: '#94A3B8' }} />
       </div>
     </div>
@@ -196,53 +351,109 @@ export function Sky(d: CardData): ReactElement {
 }
 
 /* ---------- 3. Orange Ribbon ---------- */
+// templates.tsx me purana "3. Orange Ribbon" section poora hata kar ye paste karo.
+
+// 5 gold stars (aapka diya hua SVG)
+const STARS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="90" viewBox="0 0 360 90">
+<defs>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#FFE98A"/><stop offset=".5" stop-color="#F0B323"/><stop offset="1" stop-color="#A95005"/>
+</linearGradient>
+<g id="star"><g transform="scale(1 .85)">
+<path d="M35 0 L45 27 L70 29 L50 46 L56 82 L35 62 L13 82 L20 46 L0 29 L26 27 Z" fill="url(#gold)" stroke="#A85A05" stroke-width="1"/>
+<path d="M35 42 L35 0 L26 27 L0 29 Z" fill="#FFF0A0"/>
+<path d="M35 42 L35 0 L45 27 L70 29 Z" fill="#E9A51B"/>
+<path d="M35 42 L0 29 L20 46 L13 82 Z" fill="#C97809"/>
+<path d="M35 42 L70 29 L50 46 L56 82 Z" fill="#F6C13D"/>
+<path d="M35 42 L13 82 L35 62 Z" fill="#9E4A04"/>
+<path d="M35 42 L35 62 L56 82 Z" fill="#D78A0B"/>
+<path d="M35 42 L20 46 L35 62 Z" fill="#EAA51A"/>
+<path d="M35 42 L50 46 L35 62 Z" fill="#B96706"/>
+<path d="M35 42 L26 27 L45 27 Z" fill="#FFD94F"/>
+</g></g>
+</defs>
+<use href="#star" transform="translate(10 10) scale(.96)"/>
+<use href="#star" transform="translate(77 10) scale(.98)"/>
+<use href="#star" transform="translate(140 6) scale(1.06)"/>
+<use href="#star" transform="translate(207 10) scale(.98)"/>
+<use href="#star" transform="translate(274 10) scale(.96)"/>
+</svg>`
+const STARS_URI = `data:image/svg+xml;utf8,${encodeURIComponent(STARS_SVG)}`
 
 export function Ribbon(d: CardData): ReactElement {
-  const { w, h, styles } = d
+  const { w, h, styles, balloons } = d
   const navy = '#0F3B6B', orange = '#FDA11D'
   const big = ordinal(d.badge)
-  const bandTop = Math.round(h * 0.45)
-  const cardTop = Math.round(h * 0.27)
-  const hs = d.headline.length > 26 ? 32 : d.headline.length > 18 ? 40 : 48
 
-  const sc = textStyle(styles, 'script', 80, SCRIPT)
-  const hd = textStyle(styles, 'headline', hs, SANS)
-  const nm = textStyle(styles, 'name', nameSize(d.name, 34), SANS)
-  const rl = textStyle(styles, 'role', 24, SANS)
-  const ms = textStyle(styles, 'message', 32, SANS)
+  // 1080 x 1080 design, portrait me beech me aata hai
+  const s = w / 1080
+  const u = (n: number) => Math.round(n * s)
+  const oy = Math.max(0, Math.round((h - w) / 2))
+
+  // "Happy Work Anniversary" -> "Work Anniversary"
+  const headline = d.headline.replace(/^\s*happy\s+(?=work\s+anniversary)/i, '')
+
+  const hs = headline.length > 22 ? 32 : headline.length > 17 ? 38 : 46
+  const sc = textStyle(styles, 'script', u(d.script.length > 15 ? 92 : 104), SCRIPT)
+  const hd = textStyle(styles, 'headline', u(hs), SANS)
+  const nm = textStyle(styles, 'name', u(d.name.length > 22 ? 24 : d.name.length > 16 ? 28 : 34), SANS)
+  const rl = textStyle(styles, 'role', u(22), SANS)
+  const ms = textStyle(styles, 'message', u(31), SANS)
 
   return (
-    <div style={{ position: 'relative', width: w, height: h, display: 'flex', background: 'linear-gradient(170deg,#F2F7FF 0%,#D9E7FF 100%)', fontFamily: SANS }}>
-      <div style={{ position: 'absolute', top: 40, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
-        <LogoImg d={d} height={90} maxW={320} color={navy} />
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: 'linear-gradient(170deg,#F4F9FF 0%,#DDEBFF 100%)', fontFamily: SANS }}>
+      {/* logo */}
+      <div style={{ position: 'absolute', top: u(48), left: 0, width: w, display: 'flex', justifyContent: 'center' }}>
+        <LogoImg d={d} height={u(130)} maxW={u(340)} color={navy} />
       </div>
 
-      <div style={{ position: 'absolute', left: 0, right: 0, top: bandTop - 16, height: 182, display: 'flex', background: orange }} />
-      <div style={{ position: 'absolute', left: 0, right: 0, top: bandTop, height: 150, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingLeft: 440, background: navy }}>
-        <div style={{ display: 'flex', ...hd, fontWeight: 700, color: '#FFFFFF', letterSpacing: 2, textTransform: 'uppercase', textAlign: 'center' }}>{d.headline}</div>
-        <div style={{ display: 'flex', gap: 16, marginTop: 14 }}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} style={{ display: 'flex', width: 16, height: 16, background: orange, transform: 'rotate(45deg)' }} />
-          ))}
+      {/* navy band */}
+      <div style={{ position: 'absolute', left: 0, top: oy + u(468), width: w, height: u(142), display: 'flex', background: navy }} />
+
+      {/* congratulations + 1st / 3rd */}
+      <div style={{ position: 'absolute', left: u(465), top: oy + u(188), width: u(600), display: 'flex', justifyContent: 'center', ...sc, fontWeight: 400, color: orange, lineHeight: 1.2 }}>
+        {d.script}
+      </div>
+      {big ? (
+        <div style={{ position: 'absolute', left: u(465), top: oy + u(284), width: u(600), display: 'flex', justifyContent: 'center', fontSize: u(160), fontWeight: 700, color: navy, lineHeight: 1, letterSpacing: u(-4) }}>
+          {big}
         </div>
-      </div>
-
-      <div style={{ position: 'absolute', left: 500, right: 40, top: Math.round(h * 0.17), display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <div style={{ display: 'flex', ...sc, fontWeight: 700, color: orange, lineHeight: 1.1 }}>{d.script}</div>
-        {big ? <div style={{ display: 'flex', fontSize: 150, fontWeight: 700, color: navy, lineHeight: 1 }}>{big}</div> : null}
-      </div>
-
-      <div style={{ position: 'absolute', left: 40, top: cardTop, width: 410, height: 480, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '28px 20px', borderRadius: 14, background: orange, boxShadow: '0 20px 50px rgba(15,59,107,0.25)' }}>
-        <Photo photo={d.photo} name={d.name} size={340} radius={0} bw={8} bc="#FFFFFF" color={navy} />
-        <div style={{ display: 'flex', marginTop: 18, ...nm, fontWeight: 700, color: '#FFFFFF', textTransform: 'uppercase', textAlign: 'center', justifyContent: 'center' }}>{d.name}</div>
-        {d.designation ? <div style={{ display: 'flex', marginTop: 4, ...rl, color: '#FFFFFF' }}>{d.designation}</div> : null}
-      </div>
-
-      {d.subline ? (
-        <div style={{ position: 'absolute', left: 90, right: 90, top: cardTop + 480 + 36, display: 'flex', justifyContent: 'center', textAlign: 'center', ...ms, lineHeight: 1.4, color: navy }}>{d.subline}</div>
       ) : null}
 
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 36, display: 'flex', justifyContent: 'center', fontSize: 26, letterSpacing: 3, color: orange }}>{d.site}</div>
+      {/* headline + stars */}
+      <div style={{ position: 'absolute', left: u(452), top: oy + u(468), width: u(600), height: u(142), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', ...hd, fontWeight: 700, color: '#FFFFFF', textTransform: 'uppercase', lineHeight: 1.1 }}>
+          {headline}
+        </div>
+        <img src={STARS_URI} width={u(248)} height={u(62)} style={{ marginTop: u(8) }} />
+      </div>
+
+      {/* photo card */}
+      <div style={{ position: 'absolute', left: u(40), top: oy + u(290), width: u(402), height: u(472), display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: u(30), borderRadius: u(10), background: orange, boxShadow: `0 ${u(18)}px ${u(40)}px rgba(15,59,107,0.22)` }}>
+        <Photo photo={d.photo} name={d.name} size={u(344)} radius={0} bw={u(7)} bc="#FFFFFF" color={navy} />
+        <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', marginTop: u(14), ...nm, fontWeight: 700, color: '#FFFFFF', textTransform: 'uppercase', lineHeight: 1.2 }}>
+          {d.name}
+        </div>
+        {d.designation ? <div style={{ display: 'flex', marginTop: u(4), ...rl, color: '#FFFFFF' }}>{d.designation}</div> : null}
+      </div>
+
+      {/* card ke kone wala balloon */}
+      {balloons.tr ? (
+        <img src={balloons.tr.uri} width={u(105)} height={Math.round(u(105) / balloons.tr.ratio)} style={{ position: 'absolute', left: u(382), top: oy + u(528), transform: 'rotate(10deg)' }} />
+      ) : null}
+
+      {/* message */}
+      {d.subline ? (
+        <div style={{ position: 'absolute', left: u(110), top: oy + u(798), width: u(860), display: 'flex', justifyContent: 'center', textAlign: 'center', ...ms, lineHeight: 1.4, color: navy }}>
+          {d.subline}
+        </div>
+      ) : null}
+
+      {/* footer */}
+      <div style={{ position: 'absolute', left: 0, bottom: 0, width: w, height: u(80), display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingLeft: u(48), paddingRight: u(48), background: navy, borderTop: `${u(6)}px solid ${orange}`, fontSize: u(26), color: '#FFFFFF' }}>
+        <div style={{ display: 'flex' }}>info@antheminfotech.com</div>
+        <div style={{ display: 'flex' }}>https://www.antheminfotech.com</div>
+      </div>
     </div>
   )
 }
