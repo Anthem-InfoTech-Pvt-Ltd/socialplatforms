@@ -340,7 +340,10 @@ export function EmployeePostStudio() {
   const headline = headlineEdit ?? occasion.defaultHeadline
   const subline = sublineEdit ?? occasion.defaultSubline
   const script = scriptEdit ?? OCCASION_SCRIPT[occasionId]
-  const badge = occasion.needsBadge ? badgeEdit ?? yearsBadge(employee?.joiningDate) : ''
+  // Work anniversary: auto-filled from the joining date. Marriage anniversary: typed by hand.
+  const badge = occasion.needsBadge
+    ? badgeEdit ?? (occasion.badgeFromJoining ? yearsBadge(employee?.joiningDate) : '')
+    : ''
   const textChanged = headlineEdit !== null || sublineEdit !== null || badgeEdit !== null || scriptEdit !== null
 
   const [globalFont, setGlobalFont] = useState<string | null>(null)
@@ -507,7 +510,10 @@ export function EmployeePostStudio() {
         body: JSON.stringify({
           occasionId, name, designation, tone, platforms,
           includeEmoji, includeHashtags, withImageText,
-          details: [details, years && `Work anniversary: ${years}`].filter(Boolean).join('. '),
+          details: [
+            details,
+            years && (occasionId === 'marriage' ? `Marriage anniversary: ${years}` : `Work anniversary: ${years}`),
+          ].filter(Boolean).join('. '),
         }),
       })
       const data = await res.json()
@@ -925,10 +931,14 @@ export function EmployeePostStudio() {
                     value={badge}
                     onChange={(e) => setBadgeEdit(e.target.value)}
                     maxLength={20}
-                    placeholder="3 Years"
+                    placeholder={occasion.badgeFromJoining ? '3 Years' : '10 Years'}
                     className={inputCls}
                   />
-                  <p className="mt-1.5 text-[10px] text-muted-foreground">Auto-filled from the joining date, e.g. &quot;3 Years&quot;.</p>
+                  <p className="mt-1.5 text-[10px] text-muted-foreground">
+                    {occasion.badgeFromJoining
+                      ? <>Auto-filled from the joining date, e.g. &quot;3 Years&quot;.</>
+                      : <>Type the number of years, e.g. &quot;10 Years&quot;. Leave empty to hide the medal.</>}
+                  </p>
                 </div>
               )}
             </div>

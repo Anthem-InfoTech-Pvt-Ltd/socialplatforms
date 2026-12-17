@@ -2,7 +2,7 @@
 // Satori (next/og) layouts. Every multi-child div needs display:flex.
 import type { ReactElement } from 'react'
 import type { DecorId, LayoutId, Palette, TemplateId } from './config'
-import { Corporate, Sky, Ribbon, Gold, Cream, Photo } from './templates'
+import { Corporate, Sky, Ribbon, Gold, Cream, Navy, Photo } from './templates'
 import { textStyle, type TextStyles } from './fonts'
 
 export interface CardImage {
@@ -34,7 +34,7 @@ export interface CardData {
   styles: TextStyles
   balloons: { tr: CardImage | null; bl: CardImage | null }
   cake: CardImage | null // Cream template: bottom-right cake
-  bg: string | null // Cream / Ribbon templates: background image data URI
+  bg: string | null // Cream / Ribbon / Navy templates: background image data URI
 }
 
 const FONT = 'Inter'
@@ -306,6 +306,7 @@ export function renderCard(d: CardData): ReactElement {
     case 'ribbon': return Ribbon(d)
     case 'gold': return Gold(d)
     case 'cream': return Cream(d)
+    case 'navy': return Navy(d)
   }
   if (d.layout === 'split') return Split(d)
   if (d.layout === 'poster') return Poster(d)

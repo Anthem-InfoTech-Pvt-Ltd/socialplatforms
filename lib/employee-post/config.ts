@@ -82,7 +82,7 @@ export function customPalette(hex: string): Palette {
 
 /* ---------------- Occasions + sample captions ---------------- */
 
-export type OccasionId = 'welcome' | 'birthday' | 'anniversary' | 'promotion' | 'achievement' | 'spotlight' | 'farewell'
+export type OccasionId = 'welcome' | 'birthday' | 'anniversary' | 'marriage' | 'promotion' | 'achievement' | 'spotlight' | 'farewell'
 
 export interface CaptionContext {
   name: string
@@ -101,6 +101,7 @@ export interface Occasion {
   defaultHeadline: string
   defaultSubline: string
   needsBadge?: boolean
+  badgeFromJoining?: boolean // true = badge is auto-filled from the joining date (work anniversary only)
   enabled?: boolean // false = hidden from the occasion list (data is kept)
   defaultBg: string // only used for the small thumbnail in the occasion picker
   defaultDecor: DecorId
@@ -145,7 +146,7 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
     ],
   },
   anniversary: {
-    id: 'anniversary', label: 'Work Anniversary', description: 'Years at the company', emoji: '🎊', needsBadge: true,
+    id: 'anniversary', label: 'Work Anniversary', description: 'Years at the company', emoji: '🎊', needsBadge: true, badgeFromJoining: true,
     defaultHeadline: 'Work Anniversary', defaultSubline: 'Thank you for everything you do!',
     defaultBg: 'purple', defaultDecor: 'burst', defaultLayout: 'centered',
     aiBrief: "Celebrating a team member's work anniversary at the company",
@@ -157,6 +158,21 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
         `Milestone alert! 🏆\n\nCongratulations to ${name} on ${years ? `completing ${years} at ${company}` : `another year at ${company}`}. Your commitment makes a real difference to our team.\n\nThank you, ${first}! 💙\n\n${tag} #WorkAnniversary #ThankYou`,
       ({ first, years, company, tag }) =>
         `Cheers to you, ${first}! 🥂 ${years ? `${cap(years)} at ${company}` : 'Another year of great work'}, and we're so glad you're part of the team. Work Anniversary!\n\n${tag} #WorkAnniversary`,
+    ],
+  },
+  marriage: {
+    id: 'marriage', label: 'Marriage Anniversary', description: 'Wedding milestone', emoji: '💍', needsBadge: true,
+    defaultHeadline: 'Marriage Anniversary', defaultSubline: 'Wishing you a lifetime of love and happiness together!',
+    defaultBg: 'rose', defaultDecor: 'rings', defaultLayout: 'centered',
+    aiBrief: "Wishing a team member a happy marriage anniversary. Keep it warm, respectful and personal-but-professional. Do not invent the spouse's name.",
+    aiAngles: '1) heartfelt wishes for love and happiness, 2) celebrating togetherness and the journey, 3) short and elegant greeting. Mention years of marriage ONLY if given in the details.',
+    captions: [
+      ({ first, name, years, company, tag }) =>
+        `💍 Happy Marriage Anniversary, ${name}!\n\n${years ? `Celebrating ${years} of love and togetherness.` : 'Celebrating another year of love and togetherness.'} The whole ${company} family wishes you and your partner a lifetime of happiness.\n\nMay the journey ahead be even more beautiful, ${first}! 💖\n\n${tag} #MarriageAnniversary #HappyAnniversary #Celebration`,
+      ({ first, years, tag }) =>
+        `Love, laughter and a lifetime together! ✨\n\nWishing ${first} a very happy anniversary${years ? ` on completing ${years} of marriage` : ''}. May your bond grow stronger every year.\n\n${tag} #HappyAnniversary #Togetherness`,
+      ({ first, tag }) =>
+        `Happy Anniversary, ${first}! 🥂 Wishing you and your family endless joy.\n\n${tag} #MarriageAnniversary`,
     ],
   },
   promotion: {
@@ -269,7 +285,7 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.anthemi
 export const SITE_LABEL = SITE_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'info@antheminfotech.com'
 
-export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream'
+export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream' | 'navy'
 
 export type LogoId = 'logo_1' | 'logo_2'
 export const LOGO_OPTIONS: LogoId[] = ['logo_1', 'logo_2']
@@ -293,6 +309,7 @@ export const TEMPLATE_LIST: TemplateDef[] = [
   { id: 'ribbon', label: 'Orange Ribbon', hint: 'Photo card + navy band', bg: 'linear-gradient(160deg,#F2F7FF,#D9E7FF)', accent: '#FDA11D', frame: 'square', occasions: 'all', defaultLogo: 'logo_2' },
   { id: 'gold', label: 'Black & Gold', hint: 'Premium dark look', bg: '#0A0A0A', accent: '#E5C468', frame: 'circle', occasions: ['birthday'] },
   { id: 'cream', label: 'Cream Balloons', hint: 'Warm, best in Portrait', bg: 'linear-gradient(160deg,#FCF4EA,#EBD7C0)', accent: '#4A2B20', frame: 'circle', occasions: ['birthday'] },
+  { id: 'navy', label: 'Navy Celebration', hint: 'Deep blue, balloons & gold', bg: 'linear-gradient(160deg,#0A1840,#1B3A8A)', accent: '#E5C468', frame: 'circle', occasions: ['birthday', 'marriage'] },
 ]
 
 // Fixed defaults. They never follow the occasion; they change only when the user picks something.
@@ -312,6 +329,6 @@ export const defaultLogoFor = (t: TemplateId): LogoId =>
 
 // Big script word used by the ready-made templates
 export const OCCASION_SCRIPT: Record<OccasionId, string> = {
-  welcome: 'Welcome', birthday: 'Happy Birthday', anniversary: 'Congratulations', promotion: 'Congratulations',
-  achievement: 'Congratulations', spotlight: 'Our Star', farewell: 'Farewell',
+  welcome: 'Welcome', birthday: 'Happy Birthday', anniversary: 'Congratulations', marriage: 'Happy Anniversary',
+  promotion: 'Congratulations', achievement: 'Congratulations', spotlight: 'Our Star', farewell: 'Farewell',
 }

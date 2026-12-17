@@ -640,3 +640,108 @@ export function Cream(d: CardData): ReactElement {
     </div>
   )
 }
+
+/* ---------- 6. Navy Celebration ---------- */
+// Background: public/image/temp/bg/bg-2.jpg. Birthday + Marriage Anniversary.
+
+export function Navy(d: CardData): ReactElement {
+  const { w, h, styles, bg } = d
+  const gold = '#E5C468', pale = '#F3D98B', navy = '#0A1840'
+
+  // Design 1080 wide me bana hai. Portrait me content beech me aata hai.
+  const s = w / 1080
+  const u = (n: number) => Math.round(n * s)
+  const oy = Math.max(0, Math.round((h - w) / 2))
+
+  // Script title: har word alag line me (left zone me fit hone ke liye)
+  const words = d.script.trim().split(/\s+/).filter(Boolean)
+  const longest = Math.max(...words.map((x) => x.length), 1)
+  const scriptSize = Math.max(70, Math.min(150, Math.floor(520 / (longest * 0.5))))
+
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const showHeadline = !!d.headline && norm(d.headline) !== norm(d.script)
+
+  // Badge "25 Years" -> medal: 25 / YEARS
+  const bm = d.badge ? d.badge.trim().match(/^(\d+)\s*(.*)$/) : null
+
+  const sc = textStyle(styles, 'script', u(scriptSize), SCRIPT)
+  const hd = textStyle(styles, 'headline', u(d.headline.length > 22 ? 26 : 32), SANS)
+  const nm = textStyle(styles, 'name', u(d.name.length > 24 ? 44 : d.name.length > 16 ? 54 : 64), SANS)
+  const rl = textStyle(styles, 'role', u(26), SANS)
+  const ms = textStyle(styles, 'message', u(28), SANS)
+
+  const P = 410 // photo ring size (design px)
+  const photoLeft = 64
+  const photoTop = 530
+
+  return (
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: `linear-gradient(160deg,${navy} 0%,#142B6B 100%)`, fontFamily: SANS, color: '#FFFFFF' }}>
+      {/* background image (public/image/temp/bg/bg-2.jpg) */}
+      {bg ? <img src={bg} width={w} height={h} style={{ position: 'absolute', top: 0, left: 0 }} /> : null}
+
+      {/* soft dark fade on the left so text is always readable */}
+      <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, display: 'flex', background: 'linear-gradient(90deg, rgba(6,14,40,0.45) 0%, rgba(6,14,40,0) 60%)' }} />
+
+      {/* logo */}
+      <div style={{ position: 'absolute', top: u(48), left: u(56), display: 'flex' }}>
+        <LogoPill d={d} height={u(52)} maxW={u(220)} />
+      </div>
+
+      {/* script title + headline */}
+      <div style={{ position: 'absolute', left: u(64), top: oy + u(150), width: u(540), display: 'flex', flexDirection: 'column' }}>
+        {words.map((wd, i) => (
+          <div key={i} style={{ display: 'flex', ...sc, fontWeight: 700, color: pale, lineHeight: 1.05, textShadow: `0 ${u(4)}px ${u(26)}px ${rgba(gold, 0.35)}` }}>
+            {wd}
+          </div>
+        ))}
+        {showHeadline ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: u(16), marginTop: u(22) }}>
+            <div style={{ display: 'flex', width: u(56), height: 3, background: gold }} />
+            <div style={{ display: 'flex', ...hd, fontWeight: 700, letterSpacing: u(5), textTransform: 'uppercase', color: '#FFFFFF' }}>{d.headline}</div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* photo: thin outer ring + gold ring + glow */}
+      <div style={{ position: 'absolute', left: u(photoLeft), top: oy + u(photoTop), width: u(P), height: u(P), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ position: 'absolute', left: 0, top: 0, width: u(P), height: u(P), borderRadius: u(P), display: 'flex', border: `${Math.max(2, u(3))}px solid ${rgba(gold, 0.55)}` }} />
+        <div style={{ display: 'flex', borderRadius: u(364), boxShadow: `0 0 ${u(44)}px ${rgba(gold, 0.35)}` }}>
+          <Photo photo={d.photo} name={d.name} size={u(364)} radius={u(364)} bw={u(8)} bc={gold} color={gold} />
+        </div>
+      </div>
+
+      {/* years medal (bottom-right of the photo) */}
+      {d.badge ? (
+        bm ? (
+          <div style={{ position: 'absolute', left: u(photoLeft + P - 128), top: oy + u(photoTop + P - 128), width: u(128), height: u(128), borderRadius: u(128), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg,#F7E3A1 0%,#E5C468 50%,#B98F2E 100%)', border: `${u(4)}px solid ${navy}`, boxShadow: `0 ${u(10)}px ${u(24)}px rgba(0,0,0,0.45)` }}>
+            <div style={{ display: 'flex', fontSize: u(bm[1].length > 2 ? 38 : 50), fontWeight: 700, color: navy, lineHeight: 1 }}>{bm[1]}</div>
+            <div style={{ display: 'flex', fontSize: u(17), fontWeight: 700, color: navy, letterSpacing: u(2), textTransform: 'uppercase', marginTop: u(2) }}>{bm[2] || 'Years'}</div>
+          </div>
+        ) : (
+          <div style={{ position: 'absolute', left: u(photoLeft + 40), top: oy + u(photoTop + P - 40), display: 'flex', padding: `${u(8)}px ${u(26)}px`, borderRadius: u(40), background: gold, color: navy, fontSize: u(26), fontWeight: 700 }}>{d.badge}</div>
+        )
+      ) : null}
+
+      {/* name, designation, message */}
+      <div style={{ position: 'absolute', left: u(520), top: oy + u(555), width: u(500), height: u(360), display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', ...nm, fontWeight: 700, color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: u(2), lineHeight: 1.1 }}>{d.name}</div>
+        <div style={{ display: 'flex', width: u(90), height: 3, background: gold, marginTop: u(18) }} />
+        {d.designation ? (
+          <div style={{ display: 'flex', marginTop: u(16), ...rl, color: gold, letterSpacing: u(4), textTransform: 'uppercase' }}>{d.designation}</div>
+        ) : null}
+        {d.subline ? (
+          <div style={{ display: 'flex', marginTop: u(26), paddingLeft: u(20), borderLeft: `${u(4)}px solid ${rgba(gold, 0.7)}` }}>
+            <div style={{ display: 'flex', ...ms, color: '#D6E0F7', lineHeight: 1.4 }}>{d.subline}</div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* footer */}
+      <div style={{ position: 'absolute', left: 0, bottom: u(34), width: w, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: u(18) }}>
+        <div style={{ display: 'flex', width: u(110), height: 2, background: rgba(gold, 0.6) }} />
+        <div style={{ display: 'flex', fontSize: u(22), letterSpacing: u(4), color: gold }}>{d.site}</div>
+        <div style={{ display: 'flex', width: u(110), height: 2, background: rgba(gold, 0.6) }} />
+      </div>
+    </div>
+  )
+}

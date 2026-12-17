@@ -130,26 +130,32 @@ async function loadDecor(dir: string, base: string, exts: string[], maxW = 700):
 
 const bgCache = new Map<string, string | null>()
 
-// public/image/temp/bg/bg-1.(png|jpg|webp) -> JPEG exactly the size of the canvas.
-async function loadBg(w: number, h: number): Promise<string | null> {
-  const key = `${w}x${h}`
+// public/image/temp/bg/<base>.(png|jpg|webp) -> JPEG exactly the size of the canvas.
+// extendBottom: in portrait the square image stays at the top and the bottom part is filled by
+// mirroring it (so balloons are not cropped).
+async function loadBg(w: number, h: number, base = 'bg-1', flat = '#FCF4EA', extendBottom = false): Promise<string | null> {
+  const key = `${base}:${w}x${h}:${extendBottom ? 'ext' : 'cover'}`
   if (bgCache.has(key)) return bgCache.get(key)!
   let result: string | null = null
   for (const ext of ['png', 'jpg', 'jpeg', 'webp']) {
     try {
-      const buf = await readFile(path.join(process.cwd(), 'public', 'image', 'temp', 'bg', `bg-1.${ext}`))
-      const out = await getSharp()(buf)
-        .resize(w, h, { fit: 'cover', position: 'centre' })
-        .flatten({ background: '#FCF4EA' })
-        .jpeg({ quality: 90 })
-        .toBuffer()
+      const buf = await readFile(path.join(process.cwd(), 'public', 'image', 'temp', 'bg', `${base}.${ext}`))
+      const sharp = getSharp()
+      let pipeline
+      if (extendBottom && h > w) {
+        const square = await sharp(buf).resize(w, w, { fit: 'cover' }).toBuffer()
+        pipeline = sharp(square).extend({ bottom: h - w, extendWith: 'mirror' })
+      } else {
+        pipeline = sharp(buf).resize(w, h, { fit: 'cover', position: 'centre' })
+      }
+      const out = await pipeline.flatten({ background: flat }).jpeg({ quality: 90 }).toBuffer()
       result = `data:image/jpeg;base64,${out.toString('base64')}`
       break
     } catch {
       // file not there or unreadable, try next extension
     }
   }
-  if (!result) console.warn('[bg] public/image/temp/bg/bg-1.(png|jpg|webp) not found, using gradient')
+  if (!result) console.warn(`[bg] public/image/temp/bg/${base}.(png|jpg|webp) not found, using gradient`)
   if (IS_PROD) bgCache.set(key, result)
   return result
 }
@@ -318,9 +324,11 @@ export async function POST(request: Request) {
   const bgImg =
     templateId === 'cream'
       ? await loadBg(format.w, format.h)
-      : templateId === 'ribbon'
-        ? (await loadDecor('bg', '1', ['png'], 1080))?.uri ?? null
-        : null
+      : templateId === 'navy'
+        ? await loadBg(format.w, format.h, 'bg-2', '#0A1840', true)
+        : templateId === 'ribbon'
+          ? (await loadDecor('bg', '1', ['png'], 1080))?.uri ?? null
+          : null
 
   try {
     const element = renderCard({
