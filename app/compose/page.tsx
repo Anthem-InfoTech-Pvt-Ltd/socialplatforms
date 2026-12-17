@@ -448,15 +448,15 @@ export default function ComposePage() {
   };
 
   // Receives the finished post from /employee-post
-const handoffDoneRef = useRef(false);
-useEffect(() => {
-  if (!user || handoffDoneRef.current) return;
-  handoffDoneRef.current = true;
-  void consumeEmployeePost().then((r) => {
-    if (r) void handleEmployeePost(r.caption, r.file);
-  });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [user]);
+  const handoffDoneRef = useRef(false);
+  useEffect(() => {
+    if (!user || handoffDoneRef.current) return;
+    handoffDoneRef.current = true;
+    void consumeEmployeePost().then((r) => {
+      if (r) void handleEmployeePost(r.caption, r.file);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const handleImageEdited = async (sourceUrl: string, file: File) => {
     if (!user) return;

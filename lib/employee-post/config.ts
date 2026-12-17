@@ -101,7 +101,8 @@ export interface Occasion {
   defaultHeadline: string
   defaultSubline: string
   needsBadge?: boolean
-  defaultBg: string
+  enabled?: boolean // false = hidden from the occasion list (data is kept)
+  defaultBg: string // only used for the small thumbnail in the occasion picker
   defaultDecor: DecorId
   defaultLayout: LayoutId
   aiBrief: string
@@ -189,7 +190,8 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
     ],
   },
   spotlight: {
-    id: 'spotlight', label: 'Spotlight', description: 'Appreciation', emoji: '⭐',
+    // Hidden for now. Remove `enabled: false` to bring it back.
+    id: 'spotlight', label: 'Spotlight', description: 'Appreciation', emoji: '⭐', enabled: false,
     defaultHeadline: 'Employee Spotlight', defaultSubline: 'Celebrating the people who make us great.',
     defaultBg: 'midnight', defaultDecor: 'rings', defaultLayout: 'split',
     aiBrief: 'Appreciating and spotlighting a team member',
@@ -220,7 +222,8 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   },
 }
 
-export const OCCASION_LIST = Object.values(OCCASIONS)
+// Only enabled occasions are shown in the picker.
+export const OCCASION_LIST = Object.values(OCCASIONS).filter((o) => o.enabled !== false)
 
 /* ---------------- Captions helpers ---------------- */
 
@@ -268,22 +271,44 @@ export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'info@anth
 
 export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream'
 
-export const TEMPLATE_LIST: {
-  id: TemplateId; label: string; hint: string; bg: string; accent: string; frame: 'circle' | 'diamond' | 'square' | 'round'
-}[] = [
-  { id: 'classic', label: 'Classic', hint: 'Choose your own colours', bg: 'linear-gradient(160deg,#0F2A5C,#0E7490)', accent: '#5EEAD4', frame: 'round' },
-  { id: 'corporate', label: 'Corporate Blue', hint: 'White with blue bar', bg: 'linear-gradient(135deg,#FFFFFF,#DCE6F2)', accent: '#1E6FBF', frame: 'circle' },
-  { id: 'sky', label: 'Confetti Sky', hint: 'Bright confetti banner', bg: 'linear-gradient(160deg,#D6ECFC,#8EC5F0)', accent: '#0B5CA8', frame: 'diamond' },
-  { id: 'ribbon', label: 'Orange Ribbon', hint: 'Photo card + navy band', bg: 'linear-gradient(160deg,#F2F7FF,#D9E7FF)', accent: '#FDA11D', frame: 'square' },
-  { id: 'gold', label: 'Black & Gold', hint: 'Premium dark look', bg: '#0A0A0A', accent: '#E5C468', frame: 'circle' },
-  { id: 'cream', label: 'Cream Balloons', hint: 'Warm, best in Portrait', bg: 'linear-gradient(160deg,#FCF4EA,#EBD7C0)', accent: '#4A2B20', frame: 'circle' },
+export type LogoId = 'logo_1' | 'logo_2'
+export const LOGO_OPTIONS: LogoId[] = ['logo_1', 'logo_2']
+
+export interface TemplateDef {
+  id: TemplateId
+  label: string
+  hint: string
+  bg: string
+  accent: string
+  frame: 'circle' | 'diamond' | 'square' | 'round'
+  occasions: OccasionId[] | 'all' // which occasions can use this template
+  defaultLogo?: LogoId // falls back to logo_1
+}
+
+// New template? Add one entry here. `occasions` controls where it is offered.
+export const TEMPLATE_LIST: TemplateDef[] = [
+  { id: 'classic', label: 'Classic', hint: 'Choose your own colours', bg: 'linear-gradient(160deg,#0F2A5C,#0E7490)', accent: '#5EEAD4', frame: 'round', occasions: 'all' },
+  { id: 'corporate', label: 'Corporate Blue', hint: 'White with blue bar', bg: 'linear-gradient(135deg,#FFFFFF,#DCE6F2)', accent: '#1E6FBF', frame: 'circle', occasions: ['anniversary'] },
+  { id: 'sky', label: 'Confetti Sky', hint: 'Bright confetti banner', bg: 'linear-gradient(160deg,#D6ECFC,#8EC5F0)', accent: '#0B5CA8', frame: 'diamond', occasions: ['welcome', 'birthday', 'anniversary', 'farewell'] },
+  { id: 'ribbon', label: 'Orange Ribbon', hint: 'Photo card + navy band', bg: 'linear-gradient(160deg,#F2F7FF,#D9E7FF)', accent: '#FDA11D', frame: 'square', occasions: 'all', defaultLogo: 'logo_2' },
+  { id: 'gold', label: 'Black & Gold', hint: 'Premium dark look', bg: '#0A0A0A', accent: '#E5C468', frame: 'circle', occasions: ['birthday'] },
+  { id: 'cream', label: 'Cream Balloons', hint: 'Warm, best in Portrait', bg: 'linear-gradient(160deg,#FCF4EA,#EBD7C0)', accent: '#4A2B20', frame: 'circle', occasions: ['birthday'] },
 ]
 
-// Template pre-selected for each occasion (user can change it)
-export const OCCASION_TEMPLATE: Record<OccasionId, TemplateId> = {
-  welcome: 'corporate', birthday: 'cream', anniversary: 'ribbon', promotion: 'gold',
-  achievement: 'sky', spotlight: 'classic', farewell: 'classic',
-}
+// Fixed defaults. They never follow the occasion; they change only when the user picks something.
+export const DEFAULT_TEMPLATE: TemplateId = 'classic'
+export const DEFAULT_LAYOUT: LayoutId = 'centered'
+export const DEFAULT_DECOR: DecorId = 'rings'
+export const DEFAULT_BG_ID: string = BG_THEME_LIST[0].id
+
+export const templatesForOccasion = (id: OccasionId) =>
+  TEMPLATE_LIST.filter((t) => t.occasions === 'all' || t.occasions.includes(id))
+
+export const isTemplateAvailable = (t: TemplateId, id: OccasionId) =>
+  templatesForOccasion(id).some((x) => x.id === t)
+
+export const defaultLogoFor = (t: TemplateId): LogoId =>
+  TEMPLATE_LIST.find((x) => x.id === t)?.defaultLogo ?? 'logo_1'
 
 // Big script word used by the ready-made templates
 export const OCCASION_SCRIPT: Record<OccasionId, string> = {

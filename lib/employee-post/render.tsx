@@ -33,6 +33,8 @@ export interface CardData {
   email: string
   styles: TextStyles
   balloons: { tr: CardImage | null; bl: CardImage | null }
+  cake: CardImage | null // Cream template: bottom-right cake
+  bg: string | null // Cream / Ribbon templates: background image data URI
 }
 
 const FONT = 'Inter'

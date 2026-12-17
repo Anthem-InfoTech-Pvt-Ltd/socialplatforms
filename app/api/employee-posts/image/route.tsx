@@ -7,8 +7,10 @@ import { requireUser } from '@/lib/require-user'
 import { getEmployeeById } from '@/lib/employees'
 import {
   BG_THEMES, COMPANY, CONTACT_EMAIL, DECOR_LIST, FORMATS, LAYOUT_LIST, OCCASIONS, OCCASION_SCRIPT,
-  SITE_LABEL, TEMPLATE_LIST, customPalette, isHex,
-  type DecorId, type FormatId, type LayoutId, type OccasionId, type Palette, type TemplateId,
+  SITE_LABEL, TEMPLATE_LIST, LOGO_OPTIONS,
+  DEFAULT_BG_ID, DEFAULT_DECOR, DEFAULT_LAYOUT,
+  customPalette, defaultLogoFor, isHex,
+  type DecorId, type FormatId, type LayoutId, type LogoId, type OccasionId, type Palette, type TemplateId,
 } from '@/lib/employee-post/config'
 import { FONT_BY_ID, TEXT_KEYS, sanitizeStyles } from '@/lib/employee-post/fonts'
 import { renderCard, type CardImage } from '@/lib/employee-post/render'
@@ -91,7 +93,7 @@ async function normalizePhoto(buf: Buffer): Promise<string | null> {
 }
 
 // Balloon / decoration images: any format -> PNG (keeps transparency), width capped.
-async function toPngImage(buf: Buffer): Promise<CardImage | null> {
+async function toPngImage(buf: Buffer, maxW = 700): Promise<CardImage | null> {
   try {
     const sharp = getSharp()
     const { data, info } = await sharp(buf)
@@ -108,7 +110,7 @@ async function toPngImage(buf: Buffer): Promise<CardImage | null> {
 const decorCache = new Map<string, CardImage | null>()
 
 // public/image/temp/<dir>/<base>.<ext>, first existing extension wins.
-async function loadDecor(dir: string, base: string, exts: string[]): Promise<CardImage | null> {
+async function loadDecor(dir: string, base: string, exts: string[], maxW = 700): Promise<CardImage | null> {
   const key = `${dir}/${base}`
   if (decorCache.has(key)) return decorCache.get(key)!
   let result: CardImage | null = null
@@ -152,11 +154,11 @@ async function loadBg(w: number, h: number): Promise<string | null> {
   return result
 }
 
-// Logos in public/image/. Default is logo.png; the Cream template uses logo.webp.
-// Any format is converted to PNG (keeps transparency) and the ratio is read from the real size.
+// Logos live in public/image/. Any format is converted to PNG (keeps transparency)
+// and the ratio is read from the real size.
 const logoCache = new Map<string, { uri: string | null; ratio: number }>()
 
-async function loadLogo(file: 'logo.png' | 'logo.webp') {
+async function loadLogo(file: string) {
   const hit = logoCache.get(file)
   if (hit) return hit
 
@@ -277,11 +279,12 @@ export async function POST(request: Request) {
 
   const format = FORMATS[pick<FormatId>(body.format, ['square', 'portrait'], 'square')]
   const templateId = pick<TemplateId>(body.template, TEMPLATE_LIST.map((t) => t.id), 'classic')
-  const layout = pick<LayoutId>(body.layout, LAYOUT_LIST.map((l) => l.id), occasion.defaultLayout)
-  const decor = pick<DecorId>(body.decor, DECOR_LIST.map((d) => d.id), occasion.defaultDecor)
+  // Layout / decor / background never follow the occasion; they use fixed defaults.
+  const layout = pick<LayoutId>(body.layout, LAYOUT_LIST.map((l) => l.id), DEFAULT_LAYOUT)
+  const decor = pick<DecorId>(body.decor, DECOR_LIST.map((d) => d.id), DEFAULT_DECOR)
   const palette: Palette = isHex(body.bgColor)
     ? customPalette(body.bgColor)
-    : BG_THEMES[String(body.bgId || '')] ?? BG_THEMES[occasion.defaultBg]
+    : BG_THEMES[String(body.bgId || '')] ?? BG_THEMES[DEFAULT_BG_ID]
 
   const styles = sanitizeStyles(body.styles)
   const logoScale = clampNum(body.logoScale, 0.6, 1.8, 1)
@@ -292,7 +295,10 @@ export async function POST(request: Request) {
   if (typeof body.photoDataUri === 'string' && body.photoDataUri) photo = await photoFromDataUri(body.photoDataUri)
   if (!photo && body.employeeId) photo = await photoForEmployee(String(body.employeeId))
 
-  const logo = await loadLogo(templateId === 'cream' ? 'logo.webp' : 'logo.png')
+  // Every template uses the selected logo. The old logo files are only a fallback if the new one is missing.
+  const logoId = pick<LogoId>(body.logoId, LOGO_OPTIONS, defaultLogoFor(templateId))
+  let logo = await loadLogo(`temp/logo/${logoId}.png`)
+  if (!logo.uri) logo = await loadLogo(templateId === 'cream' ? 'logo.webp' : 'logo.png')
 
   const [balloonTr, balloonBl, cakeImg] =
     templateId === 'cream'
@@ -301,9 +307,20 @@ export async function POST(request: Request) {
           loadDecor('balloon', '2', ['webp', 'png', 'jpg']),
           loadDecor('cake', '2', ['png', 'webp', 'jpg']),
         ])
-      : [null, null, null]
+      : templateId === 'ribbon'
+        ? await Promise.all([
+            loadDecor('balloon', '9', ['png']),
+            loadDecor('balloon', '10', ['png']),
+            Promise.resolve(null),
+          ])
+        : [null, null, null]
 
-  const bgImg = templateId === 'cream' ? await loadBg(format.w, format.h) : null
+  const bgImg =
+    templateId === 'cream'
+      ? await loadBg(format.w, format.h)
+      : templateId === 'ribbon'
+        ? (await loadDecor('bg', '1', ['png'], 1080))?.uri ?? null
+        : null
 
   try {
     const element = renderCard({

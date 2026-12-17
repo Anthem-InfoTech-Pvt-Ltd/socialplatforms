@@ -9,9 +9,10 @@ import {
 } from 'lucide-react'
 import {
   BG_THEMES, BG_THEME_LIST, DECOR_LIST, FORMATS, LAYOUT_LIST, OCCASIONS, OCCASION_LIST,
-  OCCASION_SCRIPT, OCCASION_TEMPLATE, TEMPLATE_LIST,
-  applyCaptionOptions, buildCaptionContext, captionLimit,
-  type DecorId, type FormatId, type LayoutId, type OccasionId, type TemplateId,
+  OCCASION_SCRIPT, TEMPLATE_LIST, LOGO_OPTIONS,
+  DEFAULT_BG_ID, DEFAULT_DECOR, DEFAULT_LAYOUT, DEFAULT_TEMPLATE,
+  applyCaptionOptions, buildCaptionContext, captionLimit, defaultLogoFor, isTemplateAvailable, templatesForOccasion,
+  type DecorId, type FormatId, type LayoutId, type LogoId, type OccasionId, type TemplateId,
 } from '@/lib/employee-post/config'
 import {
   FONT_LIST, KIND_LABEL, TEXT_KEYS, TEXT_KEY_LABEL, textKeysFor,
@@ -287,12 +288,17 @@ export function EmployeePostStudio() {
   const [occasionId, setOccasionId] = useState<OccasionId>(OCCASION_LIST[0].id)
   const occasion = OCCASIONS[occasionId]
 
-  /* 2. Template: null = "use the occasion's default template" */
-  const [templateSel, setTemplateSel] = useState<TemplateId | null>(null)
-  const templateId = templateSel ?? OCCASION_TEMPLATE[occasionId]
+  /* 2. Template: independent of the occasion. Only the list of choices depends on it. */
+  const [templateId, setTemplateId] = useState<TemplateId>(DEFAULT_TEMPLATE)
+  const availableTemplates = useMemo(() => templatesForOccasion(occasionId), [occasionId])
   const isClassic = templateId === 'classic'
   const textKeys = textKeysFor(templateId)
   const templateLabel = TEMPLATE_LIST.find((t) => t.id === templateId)?.label ?? ''
+
+  // Logo: works for every template; remembered per template
+  const [logoByTemplate, setLogoByTemplate] = useState<Record<string, LogoId>>({})
+  const logoId: LogoId = logoByTemplate[templateId] ?? defaultLogoFor(templateId)
+  const setLogoId = (id: LogoId) => setLogoByTemplate((p) => ({ ...p, [templateId]: id }))
 
   /* 3. Employee (first employee is auto-selected) */
   const [query, setQuery] = useState('')
@@ -314,16 +320,16 @@ export function EmployeePostStudio() {
   const name = nameValue.trim()
   const designation = designationValue.trim()
 
-  /* 4. Design: null = "use the occasion's default" */
+  /* 4. Design: fixed defaults that never follow the occasion. They change only when the user picks something. */
   const [layoutSel, setLayoutSel] = useState<LayoutId | null>(null)
   const [bgSel, setBgSel] = useState<string | null>(null)
   const [bgColor, setBgColor] = useState<string | null>(null)
   const [decorSel, setDecorSel] = useState<DecorId | null>(null)
   const [format, setFormat] = useState<FormatId>('square')
 
-  const layout = layoutSel ?? occasion.defaultLayout
-  const bgId = bgSel ?? occasion.defaultBg
-  const decor = decorSel ?? occasion.defaultDecor
+  const layout = layoutSel ?? DEFAULT_LAYOUT
+  const bgId = bgSel ?? DEFAULT_BG_ID
+  const decor = decorSel ?? DEFAULT_DECOR
   const styleChanged = layoutSel !== null || bgSel !== null || bgColor !== null || decorSel !== null
 
   /* 5. Text on image + fonts */
@@ -344,7 +350,7 @@ export function EmployeePostStudio() {
   const [logoPct, setLogoPct] = useState(100)
 
   const fontsTouched =
-    globalFont !== null || globalPct !== 100 || logoPct !== 100 ||
+    globalFont !== null || globalPct !== 100 ||
     Object.values(elFont).some(Boolean) || Object.values(elPct).some((v) => v !== undefined && v !== 100)
 
   const resetFonts = () => {
@@ -352,7 +358,16 @@ export function EmployeePostStudio() {
     setGlobalPct(100)
     setElFont({})
     setElPct({})
+  }
+
+  const logoTouched = logoPct !== 100 || logoId !== defaultLogoFor(templateId)
+  const resetLogo = () => {
     setLogoPct(100)
+    setLogoByTemplate((p) => {
+      const next = { ...p }
+      delete next[templateId]
+      return next
+    })
   }
 
   const resetElement = (k: TextKey) => {
@@ -381,12 +396,12 @@ export function EmployeePostStudio() {
     placeholder?: string
     note?: string
   }[] = [
-    { key: 'script', value: script, onValue: setScriptEdit, maxLength: 30, placeholder: 'e.g. Congratulations' },
-    { key: 'headline', value: headline, onValue: setHeadlineEdit, maxLength: 40, placeholder: 'Headline' },
-    { key: 'message', value: subline, onValue: setSublineEdit, maxLength: 110, placeholder: 'Message' },
-    { key: 'name', note: 'Name text is changed in step 3 (Employee).' },
-    { key: 'role', note: 'Designation text is changed in step 3 (Employee).' },
-  ]
+      { key: 'script', value: script, onValue: setScriptEdit, maxLength: 30, placeholder: 'e.g. Congratulations' },
+      { key: 'headline', value: headline, onValue: setHeadlineEdit, maxLength: 40, placeholder: 'Headline' },
+      { key: 'message', value: subline, onValue: setSublineEdit, maxLength: 110, placeholder: 'Message' },
+      { key: 'name', note: 'Name text is changed in step 3 (Employee).' },
+      { key: 'role', note: 'Designation text is changed in step 3 (Employee).' },
+    ]
 
   /* 6. Caption: samples first, AI only on click */
   const [includeEmoji, setIncludeEmoji] = useState(true)
@@ -421,14 +436,15 @@ export function EmployeePostStudio() {
     () =>
       name
         ? {
-            occasionId, template: templateId, layout, decor, format, bgId, bgColor,
-            employeeId: employee?.id ?? null,
-            name, designation, headline, subline, badge, script,
-            styles, logoScale: logoPct / 100,
-            photoDataUri: customPhoto,
-          }
+          occasionId, template: templateId, layout, decor, format, bgId, bgColor,
+          employeeId: employee?.id ?? null,
+          name, designation, headline, subline, badge, script,
+          styles, logoScale: logoPct / 100,
+          logoId,
+          photoDataUri: customPhoto,
+        }
         : null,
-    [occasionId, templateId, layout, decor, format, bgId, bgColor, employee, name, designation, headline, subline, badge, script, styles, logoPct, customPhoto]
+    [occasionId, templateId, layout, decor, format, bgId, bgColor, employee, name, designation, headline, subline, badge, script, styles, logoPct, logoId, customPhoto]
   )
   const preview = useImagePreview(payload)
   const updating = preview.loading || (payload !== null && !preview.settled)
@@ -440,7 +456,9 @@ export function EmployeePostStudio() {
 
   const pickOccasion = (id: OccasionId) => {
     setOccasionId(id)
-    setTemplateSel(null) // back to this occasion's suggested template
+    // Keep the chosen template; only fall back to Classic if it is not offered for this occasion.
+    setTemplateId((prev) => (isTemplateAvailable(prev, id) ? prev : DEFAULT_TEMPLATE))
+    // Only the post text follows the occasion
     setHeadlineEdit(null)
     setSublineEdit(null)
     setBadgeEdit(null)
@@ -542,7 +560,7 @@ export function EmployeePostStudio() {
     1: `${occasion.emoji} ${occasion.label}`,
     2: templateLabel,
     3: name ? `${name}${designation ? ` · ${designation}` : ''}` : 'No employee selected',
-    4: `${FORMATS[format].label}${isClassic ? ` · ${LAYOUT_LIST.find((l) => l.id === layout)?.label ?? ''}` : ''}`,
+    4: `${FORMATS[format].label}${isClassic ? ` · ${LAYOUT_LIST.find((l) => l.id === layout)?.label ?? ''}` : ''} · Logo ${logoId.slice(-1)}`,
     5: `“${script}” · ${headline}`,
     6: `${caption.length} / ${limit} characters${aiVariants.length ? ' · AI captions ready' : ''}`,
   }
@@ -577,7 +595,7 @@ export function EmployeePostStudio() {
         {/* ===== Controls ===== */}
         <div className="order-last space-y-3 lg:order-first">
           {/* 1. Occasion */}
-          <Step n={1} title="Occasion" hint="What are we celebrating? This sets the text, captions and suggested template." summary={summaries[1]} open={openSteps[1]} onToggle={() => toggleStep(1)}>
+          <Step n={1} title="Occasion" hint="What are we celebrating? This changes the text and captions. Your template and design stay the same." summary={summaries[1]} open={openSteps[1]} onToggle={() => toggleStep(1)}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {OCCASION_LIST.map((o) => {
                 const active = occasionId === o.id
@@ -586,9 +604,9 @@ export function EmployeePostStudio() {
                     key={o.id}
                     type="button"
                     onClick={() => pickOccasion(o.id)}
-                    className={`flex items-center gap-2.5 rounded-xl border p-2 text-left transition-all ${
-                      active ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20' : 'border-border hover:bg-muted/40'
-                    }`}
+                    aria-pressed={active}
+                    className={`flex items-center gap-2.5 rounded-xl border p-2 text-left transition-all ${active ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20' : 'border-border hover:bg-muted/40'
+                      }`}
                   >
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-lg" style={{ background: BG_THEMES[o.defaultBg].bg }}>
                       {o.emoji}
@@ -604,22 +622,36 @@ export function EmployeePostStudio() {
           </Step>
 
           {/* 2. Template */}
-          <Step n={2} title="Template" hint="Pick a ready-made design. Photo, name and text fill in automatically." summary={summaries[2]} open={openSteps[2]} onToggle={() => toggleStep(2)}>
+          <Step
+            n={2}
+            title="Template"
+            hint={`${availableTemplates.length} template${availableTemplates.length === 1 ? '' : 's'} available for ${occasion.label}. Your choice stays when you change the occasion.`}
+            summary={summaries[2]}
+            open={openSteps[2]}
+            onToggle={() => toggleStep(2)}
+          >
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {TEMPLATE_LIST.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTemplateSel(t.id)}
-                  className={`rounded-xl border p-2 text-left transition-all ${
-                    templateId === t.id ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20' : 'border-border hover:bg-muted/40'
-                  }`}
-                >
-                  <TemplateThumb t={t} />
-                  <span className="mt-1.5 block text-xs font-semibold text-foreground">{t.label}</span>
-                  <span className="block truncate text-[10px] text-muted-foreground">{t.hint}</span>
-                </button>
-              ))}
+              {availableTemplates.map((t) => {
+                const active = templateId === t.id
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTemplateId(t.id)}
+                    aria-pressed={active}
+                    className={`relative rounded-xl border p-2 text-left transition-all ${active ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20' : 'border-border hover:bg-muted/40'}`}
+                  >
+                    {active && (
+                      <span className="absolute right-1.5 top-1.5 z-10 flex h-4 w-4 items-center justify-center rounded-full bg-primary">
+                        <Check className="h-3 w-3 text-primary-foreground" />
+                      </span>
+                    )}
+                    <TemplateThumb t={t} />
+                    <span className="mt-1.5 block text-xs font-semibold text-foreground">{t.label}</span>
+                    <span className="block truncate text-[10px] text-muted-foreground">{t.hint}</span>
+                  </button>
+                )
+              })}
             </div>
           </Step>
 
@@ -699,7 +731,7 @@ export function EmployeePostStudio() {
           <Step
             n={4}
             title="Design"
-            hint={isClassic ? 'Pick the layout, background and format separately.' : 'Pick the image format.'}
+            hint={isClassic ? 'Pick layout, background, logo and format.' : 'Pick the logo and image format.'}
             summary={summaries[4]}
             open={openSteps[4]}
             onToggle={() => toggleStep(4)}
@@ -715,9 +747,8 @@ export function EmployeePostStudio() {
                         key={l.id}
                         type="button"
                         onClick={() => setLayoutSel(l.id)}
-                        className={`rounded-xl border p-2 text-left transition-all ${
-                          layout === l.id ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20' : 'border-border hover:bg-muted/40'
-                        }`}
+                        className={`rounded-xl border p-2 text-left transition-all ${layout === l.id ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20' : 'border-border hover:bg-muted/40'
+                          }`}
                       >
                         <LayoutThumb id={l.id} />
                         <span className="mt-1.5 block text-xs font-semibold text-foreground">{l.label}</span>
@@ -739,9 +770,8 @@ export function EmployeePostStudio() {
                           title={t.label}
                           aria-label={`${t.label} background`}
                           onClick={() => { setBgSel(t.id); setBgColor(null) }}
-                          className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform hover:scale-110 ${
-                            active ? 'border-foreground' : 'border-border'
-                          }`}
+                          className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform hover:scale-110 ${active ? 'border-foreground' : 'border-border'
+                            }`}
                           style={{ background: t.bg }}
                         >
                           {active && <Check className="h-4 w-4" style={{ color: t.text }} />}
@@ -771,9 +801,8 @@ export function EmployeePostStudio() {
                         key={d.id}
                         type="button"
                         onClick={() => setDecorSel(d.id)}
-                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                          decor === d.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted/50'
-                        }`}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${decor === d.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted/50'
+                          }`}
                       >
                         <span className="mr-1">{d.icon}</span>
                         {d.label}
@@ -791,6 +820,39 @@ export function EmployeePostStudio() {
               </p>
             )}
 
+            {/* Logo: available for every template */}
+            <div className="rounded-xl border border-border bg-background p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-semibold text-foreground">Logo</p>
+                {logoTouched && <ResetLink onClick={resetLogo}>Reset</ResetLink>}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {LOGO_OPTIONS.map((id) => {
+                  const active = logoId === id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setLogoId(id)}
+                      aria-pressed={active}
+                      className={`relative flex h-16 items-center justify-center rounded-lg border bg-white px-4 transition-all ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border hover:border-primary/40'}`}
+                    >
+                      {active && (
+                        <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary">
+                          <Check className="h-3 w-3 text-primary-foreground" />
+                        </span>
+                      )}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/image/temp/logo/${id}.png`} alt={`Logo ${id.slice(-1)}`} className="h-10 w-auto object-contain" />
+                    </button>
+                  )
+                })}
+              </div>
+              <Field label="Logo size" className="mt-3">
+                <SizeSlider value={logoPct} onChange={setLogoPct} min={60} max={180} />
+              </Field>
+            </div>
+
             <div>
               <SubLabel>Format</SubLabel>
               <div className="inline-flex rounded-lg border border-border bg-muted/30 p-0.5">
@@ -799,9 +861,8 @@ export function EmployeePostStudio() {
                     key={f}
                     type="button"
                     onClick={() => setFormat(f)}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                      format === f ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${format === f ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                      }`}
                   >
                     {FORMATS[f].label} <span className="text-[10px] opacity-60">{FORMATS[f].hint}</span>
                   </button>
@@ -882,12 +943,9 @@ export function EmployeePostStudio() {
                 <Field label="Size of all text">
                   <SizeSlider value={globalPct} onChange={setGlobalPct} />
                 </Field>
-                <Field label="Logo size" className="sm:col-span-2">
-                  <SizeSlider value={logoPct} onChange={setLogoPct} min={60} max={180} />
-                </Field>
               </div>
               <p className="text-[10px] text-muted-foreground">
-                Individual sizes above are applied on top of &quot;Size of all text&quot;. If a long text no longer fits, reduce its size a little.
+                Individual sizes above are applied on top of &quot;Size of all text&quot;. If a long text no longer fits, reduce its size a little. Logo size is in step 4 (Design).
               </p>
             </div>
           </Step>
@@ -900,9 +958,8 @@ export function EmployeePostStudio() {
                   key={o.key}
                   type="button"
                   onClick={() => { setSelectedKey(o.key); setCustomCaption(null) }}
-                  className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${
-                    picked?.key === o.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted/50'
-                  }`}
+                  className={`rounded-full border px-3 py-1 text-[11px] font-medium transition-colors ${picked?.key === o.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted/50'
+                    }`}
                 >
                   {o.label}
                 </button>
@@ -944,9 +1001,8 @@ export function EmployeePostStudio() {
                     key={t}
                     type="button"
                     onClick={() => setTone(t)}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
-                      tone === t ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:bg-muted/50'
-                    }`}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${tone === t ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:bg-muted/50'
+                      }`}
                   >
                     {t}
                   </button>
