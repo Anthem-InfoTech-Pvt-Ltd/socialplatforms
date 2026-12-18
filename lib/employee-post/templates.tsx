@@ -144,8 +144,12 @@ const RIBBON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="740" height="
 </svg>`
 const RIBBON_URI = `data:image/svg+xml;utf8,${encodeURIComponent(RIBBON_SVG)}`
 
-// Arial Bold ke hisaab se approx letter width (em me)
-const charW = (c: string) => (c === ' ' ? 0.28 : c === 'W' ? 0.95 : c === 'M' ? 0.83 : c === 'I' ? 0.28 : c === 'O' || c === 'Q' || c === 'G' ? 0.78 : 0.7)
+// Inter Bold ke hisaab se approx letter width (em me)
+const CHAR_W: Record<string, number> = {
+  ' ': 0.28, A: 0.72, B: 0.70, C: 0.74, D: 0.78, E: 0.64, F: 0.62, G: 0.80, H: 0.78, I: 0.30, J: 0.56, K: 0.72, L: 0.60,
+  M: 0.90, N: 0.78, O: 0.80, P: 0.68, Q: 0.80, R: 0.70, S: 0.66, T: 0.66, U: 0.76, V: 0.72, W: 1.02, X: 0.70, Y: 0.70, Z: 0.66,
+}
+const charW = (c: string) => CHAR_W[c] ?? 0.7
 
 export function Corporate(d: CardData): ReactElement {
   const { w, h, styles } = d
@@ -175,9 +179,9 @@ export function Corporate(d: CardData): ReactElement {
 
   // ----- Big number: digit ka neeche ka hissa ribbon ke peeche jaata hai (reference jaisa) -----
   const single = num ? num[1].length === 1 : true
-  const fsNum = single ? 200 : 150 // design px
-  const sufSize = 54
-  const numTop = Math.round(338 - 0.864 * fsNum) // glyph bottom ~ y=338 (ribbon ke andar)
+  const fsNum = single ? 150 : 115 // design px
+  const sufSize = 40
+  const numTop = Math.round(316 - 0.864 * fsNum) // baseline y=316: ribbon ke piche, par zyada visible
   const sufMt = Math.round(0.137 * (fsNum - sufSize)) // suffix ka top digit ke top se align
 
   // ----- Ribbon -----
@@ -191,15 +195,42 @@ export function Corporate(d: CardData): ReactElement {
   const totalW = chars.reduce((a, c) => a + charW(c), 0) || 1
   const unit = 355 / totalW // svg units per em-width
   const fs = Math.min(31, unit) // svg units
+
+  // Same curve as the reference SVG textPath: M190 164 Q370 119 550 164
+  const P0 = [190, 164], P1 = [370, 119], P2 = [550, 164]
+  const bez = (t: number) => {
+    const m = 1 - t
+    return {
+      x: m * m * P0[0] + 2 * m * t * P1[0] + t * t * P2[0],
+      y: m * m * P0[1] + 2 * m * t * P1[1] + t * t * P2[1],
+      dx: 2 * m * (P1[0] - P0[0]) + 2 * t * (P2[0] - P1[0]),
+      dy: 2 * m * (P1[1] - P0[1]) + 2 * t * (P2[1] - P1[1]),
+    }
+  }
+  const tbl: { t: number; s: number }[] = []
+  let arc = 0
+  let prevPt = bez(0)
+  for (let i = 0; i <= 240; i++) {
+    const t = i / 240
+    const p = bez(t)
+    if (i > 0) arc += Math.hypot(p.x - prevPt.x, p.y - prevPt.y)
+    tbl.push({ t, s: arc })
+    prevPt = p
+  }
+  const atArc = (sPos: number) => {
+    let i = 1
+    while (i < tbl.length - 1 && tbl[i].s < sPos) i++
+    const a = tbl[i - 1], b = tbl[i]
+    const t = a.t + (b.t - a.t) * ((sPos - a.s) / ((b.s - a.s) || 1))
+    const p = bez(t)
+    return { x: p.x, y: p.y, deg: (Math.atan2(p.dy, p.dx) * 180) / Math.PI }
+  }
   let acc = 0
   const ribbonLetters = chars.map((ch) => {
     const wd = charW(ch) * unit
-    const xc = 370 - 355 / 2 + acc + wd / 2
+    const sc0 = arc / 2 - 355 / 2 + acc + wd / 2 // text 355 wide, curve ke center me
     acc += wd
-    const t = (xc - 190) / 360
-    const y = 164 - 90 * t * (1 - t) // curve: M190 164 Q370 119 550 164
-    const deg = (Math.atan(-0.25 * (1 - 2 * t)) * 180) / Math.PI
-    return { ch, xc, y, deg, wd }
+    return { ch, ...atArc(sc0) }
   })
 
   const quote = { fontSize: u(60), fontWeight: 700, color: navy, lineHeight: 1 }
@@ -232,12 +263,6 @@ export function Corporate(d: CardData): ReactElement {
 
       {/* stage */}
       <div style={{ position: 'absolute', left: 0, top: oy, width: w, height: u(736), display: 'flex' }}>
-        {/* small plus (top-left) */}
-        <div style={{ position: 'absolute', left: u(38), top: u(26), width: u(18), height: u(18), display: 'flex' }}>
-          <div style={{ position: 'absolute', left: 0, top: u(7), width: u(18), height: u(4), display: 'flex', background: sky }} />
-          <div style={{ position: 'absolute', left: u(7), top: 0, width: u(4), height: u(18), display: 'flex', background: sky }} />
-        </div>
-
         {/* dotted column */}
         <div style={{ position: 'absolute', left: u(507), top: u(45), display: 'flex', flexDirection: 'column', gap: u(9) }}>
           {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
@@ -274,9 +299,9 @@ export function Corporate(d: CardData): ReactElement {
               key={i}
               style={{
                 position: 'absolute',
-                left: rLeft + l.xc * rk - fs * rk * 0.6,
-                top: rTop + l.y * rk - fs * rk * 0.8,
-                width: fs * rk * 1.2,
+                left: rLeft + l.x * rk - fs * rk * 0.9,
+                top: rTop + l.y * rk - fs * rk * 0.864,
+                width: fs * rk * 1.8,
                 height: fs * rk,
                 display: 'flex',
                 justifyContent: 'center',
@@ -286,7 +311,7 @@ export function Corporate(d: CardData): ReactElement {
                 fontWeight: 700,
                 color: '#FFFFFF',
                 transform: `rotate(${l.deg}deg)`,
-                transformOrigin: '50% 80%',
+                transformOrigin: '50% 86.4%',
               }}
             >
               {l.ch}

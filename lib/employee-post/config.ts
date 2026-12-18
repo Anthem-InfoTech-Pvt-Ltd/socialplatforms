@@ -322,7 +322,7 @@ export interface TemplateDef {
 // New template? Add one entry here. `occasions` controls where it is offered.
 export const TEMPLATE_LIST: TemplateDef[] = [
   { id: 'classic', label: 'Classic', hint: 'Choose your own colours', bg: 'linear-gradient(160deg,#0F2A5C,#0E7490)', accent: '#5EEAD4', frame: 'round', occasions: 'all' },
-  { id: 'corporate', label: 'Corporate Blue', hint: 'White with blue bar', bg: 'linear-gradient(135deg,#FFFFFF,#DCE6F2)', accent: '#1E6FBF', frame: 'circle', occasions: ['anniversary'] },
+{ id: 'corporate', label: 'Corporate Blue', hint: 'White with blue bar', bg: 'linear-gradient(135deg,#FFFFFF,#DCE6F2)', accent: '#1E6FBF', frame: 'circle', occasions: ['anniversary'], defaultLogo: 'logo_2' },
   { id: 'sky', label: 'Confetti Sky', hint: 'Bright confetti banner', bg: 'linear-gradient(160deg,#D6ECFC,#8EC5F0)', accent: '#0B5CA8', frame: 'diamond', occasions: ['welcome', 'birthday', 'anniversary', 'farewell'] },
   { id: 'ribbon', label: 'Orange Ribbon', hint: 'Photo card + navy band', bg: 'linear-gradient(160deg,#F2F7FF,#D9E7FF)', accent: '#FDA11D', frame: 'square', occasions: ['anniversary'] },
   { id: 'gold', label: 'Black & Gold', hint: 'Premium dark look', bg: '#0A0A0A', accent: '#E5C468', frame: 'circle', occasions: ['birthday'] },

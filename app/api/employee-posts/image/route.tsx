@@ -4,7 +4,7 @@ import { readFile } from 'fs/promises'
 import path from 'path'
 import { createRequire } from 'module'
 import { requireUser } from '@/lib/require-user'
-import { getEmployeeById } from '@/lib/employees'
+import sql from 'mssql'
 import {
   BG_THEMES, COMPANY, CONTACT_EMAIL, DECOR_LIST, FORMATS, LAYOUT_LIST, OCCASIONS, OCCASION_SCRIPT,
   SITE_LABEL, TEMPLATE_LIST, LOGO_OPTIONS,
@@ -225,14 +225,69 @@ async function photoFromUrl(url: string): Promise<string | null> {
   }
 }
 
+/* ---------- Employee photo lookup (DB) ---------- */
+
+let poolPromise: Promise<sql.ConnectionPool> | null = null
+
+function getPool() {
+  if (!poolPromise) {
+    poolPromise = new sql.ConnectionPool({
+      server: process.env.DB_SERVER!,
+      database: process.env.DB_DATABASE!,
+      user: process.env.DB_USER!,
+      password: process.env.DB_PASSWORD!,
+      port: Number(process.env.DB_PORT || 1433),
+      options: {
+        encrypt: process.env.DB_ENCRYPT === 'true',
+        trustServerCertificate: process.env.DB_TRUST_CERT === 'true',
+      },
+      pool: { max: 5, idleTimeoutMillis: 30_000 },
+      connectionTimeout: 10_000,
+      requestTimeout: 15_000,
+    })
+      .connect()
+      .catch((err) => {
+        poolPromise = null
+        throw err
+      })
+  }
+  return poolPromise
+}
+
+const ACTIVE_ID = Number(process.env.EMPLOYEE_ACTIVE_ID || 1)
+
+function resolvePhoto(employeeId: number | string, pictureUrl: string | null): string | null {
+  if (pictureUrl && /^https?:\/\//i.test(pictureUrl.trim())) return pictureUrl.trim()
+  const base = process.env.EMPLOYEE_API_BASE_URL
+  return base ? `${base.replace(/\/+$/, '')}/employee/image/${employeeId}` : null
+}
+
+// Only the photo columns are selected.
+async function getEmployeePhotoUrl(id: string): Promise<string | null> {
+  const pool = await getPool()
+  const result = await pool
+    .request()
+    .input('activeId', sql.Int, ACTIVE_ID)
+    .input('id', sql.VarChar(50), id)
+    .query(`
+      SELECT TOP (1) e.EmployeeId, e.EmployeePictureUrl
+      FROM tbl_Employees e
+      WHERE e.ActiveId = @activeId
+        AND ISNULL(e.IsDeleted, 0) = 0
+        AND CAST(e.EmployeeId AS VARCHAR(50)) = @id
+    `)
+  const row = result.recordset[0]
+  return row ? resolvePhoto(row.EmployeeId, row.EmployeePictureUrl) : null
+}
+
 async function photoForEmployee(employeeId: string): Promise<string | null> {
   const key = `emp:${employeeId}`
   const hit = cacheGet(key)
   if (hit) return hit
   try {
-    const employee = await getEmployeeById(employeeId)
-    if (!employee?.photoUrl) return null
-    const uri = await photoFromUrl(employee.photoUrl)
+        const photoUrl = await getEmployeePhotoUrl(employeeId)
+    if (!photoUrl) return null
+    const uri = await photoFromUrl(photoUrl)
     if (uri) cacheSet(key, uri)
     return uri
   } catch (err) {

@@ -69,10 +69,21 @@ function Avatar({ photo, name, size, ring, color }: { photo: string | null; name
   )
 }
 
-function Logo({ logo, ratio, height, color, scale }: { logo: string | null; ratio: number; height: number; color: string; scale: number }) {
-  if (!logo) return <div style={{ display: 'flex', fontSize: Math.round(40 * scale), fontWeight: 700, color, letterSpacing: 8 }}>ANTHEM</div>
-  const w = Math.min(Math.round(height * scale * ratio), Math.round(380 * scale))
-  return <img src={logo} width={w} height={Math.round(w / ratio)} />
+function Logo({ logo, ratio, height, color, scale, pill = true }: { logo: string | null; ratio: number; height: number; color: string; scale: number; pill?: boolean }) {
+  const inner = !logo ? (
+    <div style={{ display: 'flex', fontSize: Math.round(40 * scale), fontWeight: 700, color: pill ? '#111111' : color, letterSpacing: 8 }}>ANTHEM</div>
+  ) : (
+    (() => {
+      const w = Math.min(Math.round(height * scale * ratio), Math.round(380 * scale))
+      return <img src={logo} width={w} height={Math.round(w / ratio)} />
+    })()
+  )
+  if (!pill) return inner
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', background: '#FFFFFF', borderRadius: 22, padding: '10px 22px' }}>
+      {inner}
+    </div>
+  )
 }
 
 function Footer({ company, c }: { company: string; c: Palette }) {
@@ -274,7 +285,7 @@ function Poster(d: CardData) {
       />
 
       <div style={{ position: 'absolute', top: 48, left: 56, display: 'flex', alignItems: 'center', padding: '12px 26px', borderRadius: 24, background: 'rgba(255,255,255,0.92)' }}>
-        <Logo logo={d.logo} ratio={d.logoRatio} height={56} color="#111111" scale={d.logoScale} />
+        <Logo logo={d.logo} ratio={d.logoRatio} height={56} color="#111111" scale={d.logoScale} pill={false} />
       </div>
 
       {d.badge ? (
