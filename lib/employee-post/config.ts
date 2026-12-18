@@ -100,6 +100,7 @@ export interface Occasion {
   emoji: string
   defaultHeadline: string
   defaultSubline: string
+  tagline: string // short second line, used by templates when the headline would repeat the big title
   templateSublines?: Partial<Record<TemplateId, string>> // longer default message for specific templates
   needsBadge?: boolean
   badgeFromJoining?: boolean // true = badge is auto-filled from the joining date (work anniversary only)
@@ -118,7 +119,9 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const OCCASIONS: Record<OccasionId, Occasion> = {
   welcome: {
     id: 'welcome', label: 'Welcome', description: 'New joiner', emoji: '👋',
-    defaultHeadline: 'Welcome to the team', defaultSubline: 'We are excited to have you on board!',
+    defaultHeadline: 'Welcome to the team',
+    defaultSubline: 'We are thrilled to have you on board. Wishing you a wonderful journey, great learning and many happy moments with our team!',
+    tagline: "We're Glad You're Here",
     defaultBg: 'ocean', defaultDecor: 'rings', defaultLayout: 'centered',
     aiBrief: 'Welcoming a new team member who just joined the company',
     aiAngles: '1) warm and personal welcome, 2) excitement about building together, 3) short and punchy welcome',
@@ -133,10 +136,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   },
   birthday: {
     id: 'birthday', label: 'Birthday', description: 'Birthday wishes', emoji: '🎂',
-    defaultHeadline: 'Happy Birthday', defaultSubline: 'Wishing you a fantastic year ahead!',
-    templateSublines: {
-      navy: 'Wishing you a day full of joy, laughter and sweet surprises. May this new year bring you good health, success and many happy moments!',
-    },
+    defaultHeadline: 'Happy Birthday',
+    defaultSubline: 'Wishing you a day full of joy, laughter and sweet surprises. May this new year bring you good health, success and many happy moments!',
+    tagline: 'Wishing You Joy & Success',
     defaultBg: 'sunset', defaultDecor: 'confetti', defaultLayout: 'centered',
     aiBrief: 'Birthday wishes for a team member',
     aiAngles: '1) heartfelt wishes, 2) fun and light-hearted, 3) appreciation for what they bring to the team. Never mention or guess their age.',
@@ -151,7 +153,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   },
   anniversary: {
     id: 'anniversary', label: 'Work Anniversary', description: 'Years at the company', emoji: '🎊', needsBadge: true, badgeFromJoining: true,
-    defaultHeadline: 'Work Anniversary', defaultSubline: 'Thank you for everything you do!',
+    defaultHeadline: 'Work Anniversary',
+    defaultSubline: "Thank you for your dedication, hard work and positive spirit. Here's to celebrating another year of success and many more milestones together!",
+    tagline: 'Thank You For Your Dedication',
     defaultBg: 'purple', defaultDecor: 'burst', defaultLayout: 'centered',
     aiBrief: "Celebrating a team member's work anniversary at the company",
     aiAngles: '1) gratitude for the journey, 2) celebrating growth and commitment, 3) short and punchy congratulations. Mention years ONLY if given in the details.',
@@ -166,10 +170,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   },
   marriage: {
     id: 'marriage', label: 'Marriage Anniversary', description: 'Wedding milestone', emoji: '💍', needsBadge: true,
-    defaultHeadline: 'Marriage Anniversary', defaultSubline: 'Wishing you a lifetime of love and happiness together!',
-    templateSublines: {
-      navy: 'Wishing you both a lifetime of love, laughter and togetherness. May every year bring you closer and fill your home with happiness and peace.',
-    },
+    defaultHeadline: 'Marriage Anniversary',
+    defaultSubline: 'Wishing you both a lifetime of love, laughter and togetherness. May every year bring you closer and fill your home with happiness and peace.',
+    tagline: 'Wishing You Love & Happiness',
     defaultBg: 'rose', defaultDecor: 'rings', defaultLayout: 'centered',
     aiBrief: "Wishing a team member a happy marriage anniversary. Keep it warm, respectful and personal-but-professional. Do not invent the spouse's name.",
     aiAngles: '1) heartfelt wishes for love and happiness, 2) celebrating togetherness and the journey, 3) short and elegant greeting. Mention years of marriage ONLY if given in the details.',
@@ -184,7 +187,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   },
   promotion: {
     id: 'promotion', label: 'Promotion', description: 'New role', emoji: '🚀',
-    defaultHeadline: 'Congratulations', defaultSubline: 'A well-deserved promotion!',
+    defaultHeadline: 'Congratulations',
+    defaultSubline: 'Your hard work, passion and dedication have truly paid off. Wishing you great success and many more achievements in your new role!',
+    tagline: 'On Your Well-Deserved Promotion',
     defaultBg: 'royal', defaultDecor: 'burst', defaultLayout: 'centered',
     aiBrief: 'Congratulating a team member on a promotion. The designation given is their NEW role.',
     aiAngles: '1) proud and celebratory, 2) growth and hard work, 3) short and punchy congratulations',
@@ -199,7 +204,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   },
   achievement: {
     id: 'achievement', label: 'Achievement', description: 'Wins & milestones', emoji: '🏅',
-    defaultHeadline: 'Congratulations', defaultSubline: 'Proud of what you have achieved!',
+    defaultHeadline: 'Congratulations',
+    defaultSubline: 'Your effort and commitment inspire the whole team. Well done on this wonderful achievement, and thank you for setting such a high standard!',
+    tagline: 'On Your Achievement',
     defaultBg: 'emerald', defaultDecor: 'confetti', defaultLayout: 'centered',
     aiBrief: 'Congratulating a team member on an achievement. Do not invent what the achievement was unless given in the details.',
     aiAngles: '1) proud and celebratory, 2) inspiring the rest of the team, 3) short and punchy congratulations',
@@ -215,7 +222,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   spotlight: {
     // Hidden for now. Remove `enabled: false` to bring it back.
     id: 'spotlight', label: 'Spotlight', description: 'Appreciation', emoji: '⭐', enabled: false,
-    defaultHeadline: 'Employee Spotlight', defaultSubline: 'Celebrating the people who make us great.',
+    defaultHeadline: 'Employee Spotlight',
+    defaultSubline: 'Thank you for your dedication and the energy you bring every day. You make our team stronger and our workplace a better place!',
+    tagline: 'Celebrating Our People',
     defaultBg: 'midnight', defaultDecor: 'rings', defaultLayout: 'split',
     aiBrief: 'Appreciating and spotlighting a team member',
     aiAngles: '1) recognition of their dedication, 2) what makes the team stronger, 3) short thank-you note. Do not invent specific achievements.',
@@ -230,7 +239,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   },
   farewell: {
     id: 'farewell', label: 'Farewell', description: 'Goodbye & best wishes', emoji: '💙',
-    defaultHeadline: 'Farewell & Best Wishes', defaultSubline: 'Thank you for everything. You will be missed!',
+    defaultHeadline: 'Farewell & Best Wishes',
+    defaultSubline: 'Thank you for all your contributions and the wonderful memories. You will be missed, and we wish you great success in everything ahead!',
+    tagline: 'Best Wishes For Your Future',
     defaultBg: 'rose', defaultDecor: 'none', defaultLayout: 'centered',
     aiBrief: 'A warm farewell for a team member who is leaving the company. Do not guess the reason for leaving.',
     aiAngles: '1) grateful and warm, 2) wishing them success ahead, 3) short and heartfelt goodbye',
@@ -292,7 +303,7 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.anthemi
 export const SITE_LABEL = SITE_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'info@antheminfotech.com'
 
-export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream' | 'navy'
+export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream' | 'navy' | 'ember'
 
 export type LogoId = 'logo_1' | 'logo_2'
 export const LOGO_OPTIONS: LogoId[] = ['logo_1', 'logo_2']
@@ -313,10 +324,11 @@ export const TEMPLATE_LIST: TemplateDef[] = [
   { id: 'classic', label: 'Classic', hint: 'Choose your own colours', bg: 'linear-gradient(160deg,#0F2A5C,#0E7490)', accent: '#5EEAD4', frame: 'round', occasions: 'all' },
   { id: 'corporate', label: 'Corporate Blue', hint: 'White with blue bar', bg: 'linear-gradient(135deg,#FFFFFF,#DCE6F2)', accent: '#1E6FBF', frame: 'circle', occasions: ['anniversary'] },
   { id: 'sky', label: 'Confetti Sky', hint: 'Bright confetti banner', bg: 'linear-gradient(160deg,#D6ECFC,#8EC5F0)', accent: '#0B5CA8', frame: 'diamond', occasions: ['welcome', 'birthday', 'anniversary', 'farewell'] },
-  { id: 'ribbon', label: 'Orange Ribbon', hint: 'Photo card + navy band', bg: 'linear-gradient(160deg,#F2F7FF,#D9E7FF)', accent: '#FDA11D', frame: 'square', occasions: 'all', defaultLogo: 'logo_2' },
+  { id: 'ribbon', label: 'Orange Ribbon', hint: 'Photo card + navy band', bg: 'linear-gradient(160deg,#F2F7FF,#D9E7FF)', accent: '#FDA11D', frame: 'square', occasions: ['anniversary'] },
   { id: 'gold', label: 'Black & Gold', hint: 'Premium dark look', bg: '#0A0A0A', accent: '#E5C468', frame: 'circle', occasions: ['birthday'] },
   { id: 'cream', label: 'Cream Balloons', hint: 'Warm, best in Portrait', bg: 'linear-gradient(160deg,#FCF4EA,#EBD7C0)', accent: '#4A2B20', frame: 'circle', occasions: ['birthday'] },
   { id: 'navy', label: 'Navy Celebration', hint: 'Deep blue, balloons & gold', bg: 'linear-gradient(160deg,#0A1840,#1B3A8A)', accent: '#E5C468', frame: 'circle', occasions: ['birthday', 'marriage'] },
+  { id: 'ember', label: 'Midnight Orange', hint: 'Dark navy, orange ring & dots', bg: '#030B2F', accent: '#E2530F', frame: 'circle', occasions: 'all' },
 ]
 
 // Fixed defaults. They never follow the occasion; they change only when the user picks something.
@@ -336,6 +348,6 @@ export const defaultLogoFor = (t: TemplateId): LogoId =>
 
 // Big script word used by the ready-made templates
 export const OCCASION_SCRIPT: Record<OccasionId, string> = {
-  welcome: 'Welcome', birthday: 'Happy Birthday', anniversary: 'Congratulations', marriage: 'Happy Anniversary',
+  welcome: 'Welcome', birthday: 'Happy Birthday', anniversary: 'Congratulations', marriage: 'Congratulations',
   promotion: 'Congratulations', achievement: 'Congratulations', spotlight: 'Our Star', farewell: 'Farewell',
 }

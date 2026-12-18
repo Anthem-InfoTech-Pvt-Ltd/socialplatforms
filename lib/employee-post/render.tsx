@@ -2,7 +2,7 @@
 // Satori (next/og) layouts. Every multi-child div needs display:flex.
 import type { ReactElement } from 'react'
 import type { DecorId, LayoutId, Palette, TemplateId } from './config'
-import { Corporate, Sky, Ribbon, Gold, Cream, Navy, Photo } from './templates'
+import { Corporate, Sky, Ribbon, Gold, Cream, Navy, Ember, Photo } from './templates'
 import { textStyle, type TextStyles } from './fonts'
 
 export interface CardImage {
@@ -29,6 +29,7 @@ export interface CardData {
   template: TemplateId
   script: string
   label: string
+  tagline: string // second title line when the headline would repeat the script
   site: string
   email: string
   styles: TextStyles
@@ -148,7 +149,7 @@ function Centered(d: CardData) {
   const hd = textStyle(d.styles, 'headline', hs, FONT)
   const nm = textStyle(d.styles, 'name', nameSize(d.name), FONT)
   const rl = textStyle(d.styles, 'role', 36, FONT)
-  const ms = textStyle(d.styles, 'message', 30, FONT)
+  const ms = textStyle(d.styles, 'message', d.subline.length > 100 ? 25 : 30, FONT)
 
   return (
     <div
@@ -205,7 +206,7 @@ function Split(d: CardData) {
   const hd = textStyle(d.styles, 'headline', 26, FONT)
   const nm = textStyle(d.styles, 'name', splitNameSize(d.name), FONT)
   const rl = textStyle(d.styles, 'role', 30, FONT)
-  const ms = textStyle(d.styles, 'message', 30, FONT)
+  const ms = textStyle(d.styles, 'message', d.subline.length > 100 ? 26 : 30, FONT)
 
   return (
     <div style={{ position: 'relative', width: w, height: h, display: 'flex', background: c.bg, color: c.text, fontFamily: FONT }}>
@@ -307,6 +308,7 @@ export function renderCard(d: CardData): ReactElement {
     case 'gold': return Gold(d)
     case 'cream': return Cream(d)
     case 'navy': return Navy(d)
+    case 'ember': return Ember(d)
   }
   if (d.layout === 'split') return Split(d)
   if (d.layout === 'poster') return Poster(d)

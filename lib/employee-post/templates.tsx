@@ -34,6 +34,38 @@ function ordinal(badge: string) {
 
 const nameSize = (n: string, base: number) => (n.length > 24 ? base - 16 : n.length > 16 ? base - 8 : base)
 
+/* ---------- title helpers: the same words never appear twice ---------- */
+
+const STOP_WORDS = new Set(['the', 'to', 'a', 'an', 'and', 'of', 'on', 'for', 'your', 'you', 'our', 'in', 'with'])
+const sigWords = (x: string) =>
+  x.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w && !STOP_WORDS.has(w))
+
+// true when headline and big script title share a meaningful word ("Welcome" / "Welcome to the team")
+function repeatsScript(d: CardData) {
+  const a = sigWords(d.script)
+  return sigWords(d.headline).some((w) => a.includes(w))
+}
+
+// Line shown with the big title as a separate line (banner / band / sub-title).
+// If the headline would repeat the title, the occasion's own tagline is used instead.
+function subTitle(d: CardData) {
+  const h = d.headline.trim()
+  if (!h || repeatsScript(d)) return d.tagline
+  return h
+}
+
+// Line that continues the big title: "Welcome" + "to the team", "Farewell" + "Best Wishes".
+function continuation(d: CardData) {
+  const s = d.script.trim()
+  const h = d.headline.trim()
+  if (!h) return d.tagline
+  if (s && h.toLowerCase().startsWith(s.toLowerCase())) {
+    const rest = h.slice(s.length).replace(/^[\s,:&–—-]+/, '').trim()
+    return rest || d.tagline
+  }
+  return repeatsScript(d) ? d.tagline : h
+}
+
 /* ---------- blocks ---------- */
 
 // The photo fills the whole shape and is clipped by the outer container (overflow hidden +
@@ -125,13 +157,18 @@ export function Corporate(d: CardData): ReactElement {
   const oy = Math.max(0, Math.round((h - 736 * s) / 2))
 
   const num = d.badge ? ordinal(d.badge).match(/^(\d+)(\D+)$/) : null
-  const words = d.headline.trim().split(/\s+/).filter(Boolean)
-  const small = num ? (words.length > 1 ? words[0] : d.headline) : ''
+  // The ribbon already says e.g. "WORK ANNIVERSARY", so the top word never repeats it ("Work Anniversary" -> "Happy")
+  const labelEsc = (d.label || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const top =
+    (labelEsc ? d.headline.replace(new RegExp(labelEsc, 'i'), '') : d.headline)
+      .replace(/^[\s,&:–—-]+|[\s,&:–—-]+$/g, '')
+      .trim() || 'Happy'
+  const small = num ? top : ''
   const script = /[!.?]$/.test(d.script) ? d.script : `${d.script}!`
 
   const sc = textStyle(styles, 'script', u(d.script.length > 16 ? 58 : 72), SCRIPT)
   const hd = textStyle(styles, 'headline', u(40), SANS)
-  const hdBig = textStyle(styles, 'headline', u(d.headline.length > 16 ? 46 : 62), SANS)
+  const hdBig = textStyle(styles, 'headline', u(top.length > 16 ? 46 : 62), SANS)
   const nm = textStyle(styles, 'name', u(d.name.length > 22 ? 32 : 40), NAME_FONT)
   const rl = textStyle(styles, 'role', u(23), NAME_FONT)
   const ms = textStyle(styles, 'message', u(21), SANS)
@@ -226,7 +263,7 @@ export function Corporate(d: CardData): ReactElement {
             </div>
           </>
         ) : (
-          <div style={{ position: 'absolute', left: u(40), top: u(170), width: u(400), display: 'flex', justifyContent: 'center', textAlign: 'center', ...hdBig, fontWeight: 700, color: blue, textTransform: 'uppercase', lineHeight: 1.1 }}>{d.headline}</div>
+          <div style={{ position: 'absolute', left: u(40), top: u(170), width: u(400), display: 'flex', justifyContent: 'center', textAlign: 'center', ...hdBig, fontWeight: 700, color: blue, textTransform: 'uppercase', lineHeight: 1.1 }}>{top}</div>
         )}
 
         {/* ribbon (number ke upar) */}
@@ -302,13 +339,14 @@ const SKY_CONFETTI: [number, number, number, number, string][] = [
 export function Sky(d: CardData): ReactElement {
   const { w, h, styles } = d
   const blue = '#0B5CA8', gold = '#D4A937'
-  const hs = d.headline.length > 28 ? 40 : d.headline.length > 20 ? 52 : 62
+  const banner = subTitle(d)
+  const hs = banner.length > 28 ? 40 : banner.length > 20 ? 52 : 62
 
   const sc = textStyle(styles, 'script', 104, SCRIPT)
   const hd = textStyle(styles, 'headline', hs, SANS)
   const nm = textStyle(styles, 'name', nameSize(d.name, 54), SANS)
   const rl = textStyle(styles, 'role', 28, SANS)
-  const ms = textStyle(styles, 'message', 28, SANS)
+  const ms = textStyle(styles, 'message', d.subline.length > 100 ? 23 : 28, SANS)
 
   return (
     <div style={{ position: 'relative', width: w, height: h, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: `44px 60px ${84 + 24}px`, background: 'linear-gradient(170deg,#D6ECFC 0%,#9ACBF2 100%)', fontFamily: SANS }}>
@@ -333,7 +371,7 @@ export function Sky(d: CardData): ReactElement {
       <div style={{ display: 'flex', ...nm, fontWeight: 700, color: '#1B1B1B', textAlign: 'center' }}>{d.name}</div>
 
       <div style={{ display: 'flex', width: 980, justifyContent: 'center', padding: '16px 40px', borderRadius: 6, background: 'linear-gradient(180deg,#0B6BB5 0%,#074C86 100%)', color: '#FFFFFF', ...hd, fontWeight: 700 }}>
-        {d.headline}
+        {banner}
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -378,6 +416,26 @@ const STARS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="9
 <use href="#star" transform="translate(207 10) scale(.98)"/>
 <use href="#star" transform="translate(274 10) scale(.96)"/>
 </svg>`
+
+// Orange Ribbon: top ke liye bahut halka cute decor (circles, sparkles, dots)
+const RIBBON_TOP_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="460" viewBox="0 0 1080 460">
+<g fill-opacity=".35">
+<rect x="520" y="40" width="12" height="26" rx="4" fill="#FDA11D" transform="rotate(25 526 53)"/>
+<rect x="700" y="100" width="12" height="26" rx="4" fill="#F43F5E" transform="rotate(-30 706 113)"/>
+<rect x="880" y="40" width="12" height="26" rx="4" fill="#3B82F6" transform="rotate(40 886 53)"/>
+<rect x="1000" y="170" width="12" height="26" rx="4" fill="#10B981" transform="rotate(-20 1006 183)"/>
+<rect x="400" y="170" width="12" height="26" rx="4" fill="#A855F7" transform="rotate(15 406 183)"/>
+<rect x="780" y="220" width="12" height="26" rx="4" fill="#FDA11D" transform="rotate(-45 786 233)"/>
+<circle cx="610" cy="170" r="7" fill="#3B82F6"/><circle cx="960" cy="90" r="8" fill="#FDA11D"/>
+<circle cx="450" cy="50" r="6" fill="#F43F5E"/><circle cx="1040" cy="40" r="7" fill="#A855F7"/>
+<circle cx="860" cy="170" r="6" fill="#10B981"/><circle cx="300" cy="230" r="6" fill="#FDA11D"/>
+</g>
+<path d="M560 150 q12 -14 24 0 t24 0" fill="none" stroke="#FDA11D" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
+<path d="M900 230 q12 -14 24 0 t24 0" fill="none" stroke="#1E7FD0" stroke-opacity=".25" stroke-width="3" stroke-linecap="round"/>
+</svg>`
+
+const RIBBON_TOP_URI = `data:image/svg+xml;utf8,${encodeURIComponent(RIBBON_TOP_SVG)}`
+
 const STARS_URI = `data:image/svg+xml;utf8,${encodeURIComponent(STARS_SVG)}`
 
 export function Ribbon(d: CardData): ReactElement {
@@ -391,7 +449,7 @@ export function Ribbon(d: CardData): ReactElement {
   const oy = Math.max(0, Math.round((h - w) / 2))
 
   // "Happy Work Anniversary" -> "Work Anniversary"
-  const headline = d.headline.replace(/^\s*happy\s+(?=work\s+anniversary)/i, '')
+  const headline = subTitle(d).replace(/^\s*happy\s+(?=work\s+anniversary)/i, '')
 
   const hs = headline.length > 22 ? 32 : headline.length > 17 ? 38 : 46
   const sc = textStyle(styles, 'script', u(d.script.length > 15 ? 92 : 104), SCRIPT)
@@ -402,8 +460,11 @@ export function Ribbon(d: CardData): ReactElement {
 
   return (
     <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: 'linear-gradient(170deg,#F4F9FF 0%,#DDEBFF 100%)', fontFamily: SANS }}>
-      {/* logo */}
-      <div style={{ position: 'absolute', top: u(48), left: 0, width: w, display: 'flex', justifyContent: 'center' }}>
+      {/* halka top decor */}
+      <img src={RIBBON_TOP_URI} width={w} height={Math.round(w * 460 / 1080)} style={{ position: 'absolute', top: 0, left: 0 }} />
+
+      {/* logo (top-left) */}
+      <div style={{ position: 'absolute', top: u(48), left: u(48), display: 'flex' }}>
         <LogoImg d={d} height={u(130)} maxW={u(340)} color={navy} />
       </div>
 
@@ -415,7 +476,7 @@ export function Ribbon(d: CardData): ReactElement {
         {d.script}
       </div>
       {big ? (
-        <div style={{ position: 'absolute', left: u(465), top: oy + u(284), width: u(600), display: 'flex', justifyContent: 'center', fontSize: u(160), fontWeight: 700, color: navy, lineHeight: 1, letterSpacing: u(-4) }}>
+        <div style={{ position: 'absolute', left: u(465), top: oy + u(300), width: u(600), display: 'flex', justifyContent: 'center', fontSize: u(125), fontWeight: 700, color: navy, lineHeight: 1, letterSpacing: u(-3) }}>
           {big}
         </div>
       ) : null}
@@ -463,13 +524,14 @@ export function Ribbon(d: CardData): ReactElement {
 export function Gold(d: CardData): ReactElement {
   const { w, h, styles } = d
   const gold = '#E5C468', pale = '#F3D98B'
-  const hs = d.headline.length > 24 ? 46 : 62
+  const tag = subTitle(d)
+  const hs = tag.length > 24 ? 50 : 62
 
   const sc = textStyle(styles, 'script', 110, SCRIPT)
   const nm = textStyle(styles, 'name', d.name.length > 18 ? 38 : 48, SANS)
   const hd = textStyle(styles, 'headline', hs, SCRIPT)
   const rl = textStyle(styles, 'role', 30, SANS)
-  const ms = textStyle(styles, 'message', 27, SANS)
+  const ms = textStyle(styles, 'message', d.subline.length > 110 ? 24 : 27, SANS)
 
   return (
     <div style={{ position: 'relative', width: w, height: h, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: '40px 60px 36px', background: '#070707', fontFamily: SANS, color: '#FFFFFF' }}>
@@ -494,7 +556,7 @@ export function Gold(d: CardData): ReactElement {
         {d.name}
       </div>
 
-      <div style={{ display: 'flex', ...hd, fontWeight: 700, color: '#FFFFFF', textAlign: 'center', justifyContent: 'center' }}>{d.headline}</div>
+      <div style={{ display: 'flex', ...hd, fontWeight: 700, color: '#FFFFFF', textAlign: 'center', justifyContent: 'center' }}>{tag}</div>
       {d.designation ? <div style={{ display: 'flex', ...rl, letterSpacing: 6, color: gold, textTransform: 'uppercase' }}>{d.designation}</div> : null}
       {d.subline ? <div style={{ display: 'flex', maxWidth: 860, textAlign: 'center', justifyContent: 'center', ...ms, lineHeight: 1.4, color: '#E5E7EB' }}>{d.subline}</div> : null}
       <div style={{ display: 'flex', fontSize: 22, letterSpacing: 4, color: gold }}>{d.site}</div>
@@ -550,7 +612,7 @@ export function Cream(d: CardData): ReactElement {
   const hdBig = textStyle(styles, 'headline', bigBase, SCRIPT)
   const nm = textStyle(styles, 'name', (d.name.length > 18 ? 66 : 84) * (portrait ? 1 : 0.85), SCRIPT)
   const rl = textStyle(styles, 'role', 28, SANS)
-  const ms = textStyle(styles, 'message', 30, SANS)
+  const ms = textStyle(styles, 'message', d.subline.length > 110 ? 25 : 30, SANS)
 
   const trW = Math.round(w * BALLOON_TR_W)
   const blW = Math.round(w * BALLOON_BL_W)
@@ -658,14 +720,14 @@ export function Navy(d: CardData): ReactElement {
   const longest = Math.max(...words.map((x) => x.length), 1)
   const scriptSize = Math.max(70, Math.min(150, Math.floor(520 / (longest * 0.5))))
 
-  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const showHeadline = !!d.headline && norm(d.headline) !== norm(d.script)
+  const sub = subTitle(d)
+  const showHeadline = !!sub
 
   // Badge "25 Years" -> medal: 25 / YEARS
   const bm = d.badge ? d.badge.trim().match(/^(\d+)\s*(.*)$/) : null
 
   const sc = textStyle(styles, 'script', u(scriptSize), SCRIPT)
-  const hd = textStyle(styles, 'headline', u(d.headline.length > 22 ? 26 : 32), SANS)
+  const hd = textStyle(styles, 'headline', u(sub.length > 22 ? 22 : sub.length > 16 ? 26 : 32), SANS)
   const nm = textStyle(styles, 'name', u(d.name.length > 24 ? 44 : d.name.length > 16 ? 54 : 64), SANS)
   const rl = textStyle(styles, 'role', u(26), SANS)
   const msLen = d.subline.length
@@ -698,7 +760,7 @@ export function Navy(d: CardData): ReactElement {
         {showHeadline ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: u(16), marginTop: u(22) }}>
             <div style={{ display: 'flex', width: u(56), height: 3, background: gold }} />
-            <div style={{ display: 'flex', ...hd, fontWeight: 700, letterSpacing: u(5), textTransform: 'uppercase', color: '#FFFFFF' }}>{d.headline}</div>
+            <div style={{ display: 'flex', ...hd, fontWeight: 700, letterSpacing: u(sub.length > 16 ? 3 : 5), textTransform: 'uppercase', color: '#FFFFFF' }}>{sub}</div>
           </div>
         ) : null}
       </div>
@@ -743,6 +805,125 @@ export function Navy(d: CardData): ReactElement {
         <div style={{ display: 'flex', fontSize: u(22), letterSpacing: u(4), color: gold }}>{d.site}</div>
         <div style={{ display: 'flex', width: u(110), height: 2, background: rgba(gold, 0.6) }} />
       </div>
+    </div>
+  )
+}
+
+/* ---------- 7. Midnight Orange ---------- */
+// Dark navy, orange rings, white arc under the photo, dotted grids. Available for every occasion.
+
+function DotGrid({ cols, rows, size, gap, color }: { cols: number; rows: number; size: number; gap: number; color: string }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap }}>
+      {Array.from({ length: rows }).map((_, r) => (
+        <div key={r} style={{ display: 'flex', gap }}>
+          {Array.from({ length: cols }).map((__, c) => (
+            <div key={c} style={{ display: 'flex', width: size, height: size, background: color }} />
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function Ember(d: CardData): ReactElement {
+  const { w, h, styles } = d
+  const orange = '#E2530F', navy = '#030B2F', deep = '#6B2A18'
+
+  // Design 1080 wide me bana hai. Portrait me content beech me aata hai, rings canvas ke corners par rehti hain.
+  const s = w / 1080
+  const u = (n: number) => Math.round(n * s)
+  const oy = Math.max(0, Math.round((h - w) / 2))
+
+  // Line 1 (orange) = script. Line 2 (white) = headline, script wala hissa hata kar
+  // ("Welcome to the team" -> WELCOME / TO THE TEAM, "Happy Birthday" -> sirf ek line).
+  const script = d.script.trim()
+  const second = continuation(d)
+
+  const size1 = Math.max(52, Math.min(100, Math.floor(760 / (Math.max(1, script.length) * 0.8)))) // 760 wide max, so it stays clear of the top-right ring
+  const size2 = Math.max(36, Math.min(Math.round(size1 * 0.68), Math.floor(880 / (Math.max(1, second.length) * 0.74))))
+
+  const nameFs = d.name.length > 26 ? 26 : d.name.length > 20 ? 30 : d.name.length > 14 ? 34 : 38
+  const msLen = d.subline.length
+
+  const sc = textStyle(styles, 'script', u(size1), SANS)
+  const hd = textStyle(styles, 'headline', u(size2), SANS)
+  const nm = textStyle(styles, 'name', u(nameFs), SANS)
+  const rl = textStyle(styles, 'role', u(25), SANS)
+  const ms = textStyle(styles, 'message', u(msLen > 120 ? 22 : 25), SANS)
+
+  const bm = d.badge ? d.badge.trim().match(/^(\d+)\s*(.*)$/) : null
+
+  const D = 440 // photo diameter (design px)
+  const photoTop = 328
+
+  return (
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: navy, fontFamily: SANS, color: '#FFFFFF' }}>
+      {/* corner rings */}
+      <div style={{ position: 'absolute', left: w - u(209), top: u(-83), width: u(290), height: u(290), borderRadius: u(290), display: 'flex', border: `${u(88)}px solid ${orange}` }} />
+      <div style={{ position: 'absolute', left: u(-160), bottom: u(-160), width: u(340), height: u(340), borderRadius: u(340), display: 'flex', border: `${u(70)}px solid ${deep}` }} />
+
+      {/* dotted grids */}
+      <div style={{ position: 'absolute', left: u(74), top: oy + u(352), display: 'flex' }}>
+        <DotGrid cols={4} rows={5} size={u(5)} gap={u(8)} color="#FFFFFF" />
+      </div>
+      <div style={{ position: 'absolute', left: w - u(202), top: oy + u(742), display: 'flex' }}>
+        <DotGrid cols={6} rows={4} size={u(5)} gap={u(8)} color="#FFFFFF" />
+      </div>
+
+      {/* logo */}
+      <div style={{ position: 'absolute', top: u(46), left: u(56), display: 'flex' }}>
+        <LogoPill d={d} height={u(52)} maxW={u(210)} />
+      </div>
+
+      {/* title: orange line + white line */}
+      <div style={{ position: 'absolute', left: 0, top: oy + u(130), width: w, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', ...sc, fontWeight: 400, color: orange, textTransform: 'uppercase', letterSpacing: u(2), lineHeight: 1.05 }}>{script}</div>
+        {second ? (
+          <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', marginTop: u(4), ...hd, fontWeight: 400, color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: u(2), lineHeight: 1.1 }}>{second}</div>
+        ) : null}
+      </div>
+
+      {/* photo with orange ring */}
+      <div style={{ position: 'absolute', left: Math.round((w - u(D)) / 2), top: oy + u(photoTop), display: 'flex' }}>
+        <Photo photo={d.photo} name={d.name} size={u(D)} radius={u(D)} bw={u(12)} bc={orange} color={orange} />
+      </div>
+
+      {/* white arc under the photo, with a dot at each end */}
+      <div style={{ position: 'absolute', left: Math.round((w - u(560)) / 2), top: oy + u(photoTop + D / 2), display: 'flex' }}>
+        <svg width={u(560)} height={u(262)} viewBox="0 0 560 262" xmlns="http://www.w3.org/2000/svg">
+          <path d="M41 58 A246 246 0 0 0 519 58" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" />
+          <circle cx="41" cy="58" r="9" fill="#FFFFFF" />
+          <circle cx="519" cy="58" r="9" fill="#FFFFFF" />
+        </svg>
+      </div>
+
+      {/* years medal (anniversary occasions) */}
+      {d.badge ? (
+        bm ? (
+          <div style={{ position: 'absolute', left: Math.round(w / 2 + u(100)), top: oy + u(photoTop + 318), width: u(116), height: u(116), borderRadius: u(116), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: orange, border: `${u(5)}px solid #FFFFFF`, boxShadow: `0 ${u(8)}px ${u(20)}px rgba(0,0,0,0.45)` }}>
+            <div style={{ display: 'flex', fontSize: u(bm[1].length > 2 ? 36 : 48), fontWeight: 700, color: '#FFFFFF', lineHeight: 1 }}>{bm[1]}</div>
+            <div style={{ display: 'flex', fontSize: u(16), fontWeight: 700, color: '#FFFFFF', letterSpacing: u(2), textTransform: 'uppercase', marginTop: u(2) }}>{bm[2] || 'Years'}</div>
+          </div>
+        ) : (
+          <div style={{ position: 'absolute', left: Math.round(w / 2 + u(90)), top: oy + u(photoTop + 350), display: 'flex', padding: `${u(8)}px ${u(26)}px`, borderRadius: u(40), background: orange, color: '#FFFFFF', fontSize: u(26), fontWeight: 700 }}>{d.badge}</div>
+        )
+      ) : null}
+
+      {/* name box + designation */}
+      <div style={{ position: 'absolute', left: 0, top: oy + u(826), width: w, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: u(408), maxWidth: u(860), padding: `${u(14)}px ${u(40)}px`, background: '#FFFFFF' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', ...nm, fontWeight: 700, color: orange, textTransform: 'uppercase', lineHeight: 1.1 }}>{d.name}</div>
+        </div>
+        {d.designation ? (
+          <div style={{ display: 'flex', justifyContent: 'center', textAlign: 'center', marginTop: u(14), ...rl, color: '#FFFFFF', letterSpacing: u(2), textTransform: 'uppercase' }}>{d.designation}</div>
+        ) : null}
+      </div>
+
+      {/* message */}
+      {d.subline ? (
+        <div style={{ position: 'absolute', left: u(110), top: oy + u(d.designation ? 962 : 928), width: u(860), display: 'flex', justifyContent: 'center', textAlign: 'center', ...ms, lineHeight: 1.35, color: '#DCE4F7' }}>{d.subline}</div>
+      ) : null}
     </div>
   )
 }

@@ -350,6 +350,7 @@ export async function POST(request: Request) {
       template: templateId,
       script,
       label: occasion.label,
+      tagline: occasion.tagline,
       site: SITE_LABEL,
       email: CONTACT_EMAIL,
       styles,
