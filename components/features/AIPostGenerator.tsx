@@ -1,3 +1,4 @@
+// components/features/AIPostGenerator.tsx
 'use client'
 
 import { useState } from 'react'

@@ -52,6 +52,8 @@ import { BlueskyIcon } from '@/components/features/BlueskyIcon';
 import { HashnodeIcon } from '@/components/features/HashnodeIcon';
 import { extractHashnodeTags, splitHashnodeTitleAndBody } from '@/lib/social/hashnode';
 import type { ComponentType } from 'react';
+import Link from 'next/link'
+import { consumeEmployeePost } from '@/lib/employee-post/handoff';
 
 type PlatformIcon = ComponentType<{ className?: string }>;
 
@@ -434,6 +436,27 @@ export default function ComposePage() {
       setIsUploading(false);
     }
   };
+
+  // Called by the Employee Post Studio: puts the caption in the editor and uploads the generated image
+  const handleEmployeePost = async (caption: string, image: File) => {
+    if (caption) {
+      setContentText(caption);
+      setContentHtml(textToHtml(caption));
+      setEditorKey((k) => k + 1); // remount editor so it picks up the new caption
+    }
+    await handleImageSelected(image); // reuses your existing upload + 5MB/type checks
+  };
+
+  // Receives the finished post from /employee-post
+  const handoffDoneRef = useRef(false);
+  useEffect(() => {
+    if (!user || handoffDoneRef.current) return;
+    handoffDoneRef.current = true;
+    void consumeEmployeePost().then((r) => {
+      if (r) void handleEmployeePost(r.caption, r.file);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const handleImageEdited = async (sourceUrl: string, file: File) => {
     if (!user) return;
@@ -982,10 +1005,10 @@ export default function ComposePage() {
 
   const activeOverrideModal = overrideModalPlatform
     ? {
-        platform: overrideModalPlatform,
-        charLimit: platformLimits[overrideModalPlatform] ?? 3000,
-        requiresImage: IMAGE_REQUIRED_PLATFORMS.has(overrideModalPlatform),
-      }
+      platform: overrideModalPlatform,
+      charLimit: platformLimits[overrideModalPlatform] ?? 3000,
+      requiresImage: IMAGE_REQUIRED_PLATFORMS.has(overrideModalPlatform),
+    }
     : null;
 
   const allSelected = ALL_PLATFORMS.every((p) => selectedPlatforms.includes(p));
@@ -1085,24 +1108,21 @@ export default function ComposePage() {
                       <div
                         key={platform}
                         style={isSelected ? { boxShadow: `0 0 0 2px ${meta.ring}` } : undefined}
-                        className={`flex items-center rounded-full border transition-all ${
-                          isSelected
-                            ? 'bg-background border-transparent'
-                            : 'bg-muted/30 border-border hover:bg-muted/60'
-                        }`}
+                        className={`flex items-center rounded-full border transition-all ${isSelected
+                          ? 'bg-background border-transparent'
+                          : 'bg-muted/30 border-border hover:bg-muted/60'
+                          }`}
                       >
                         <button
                           type="button"
                           onClick={() => handleTogglePlatform(platform)}
                           title={`${meta.label} • ${platformLimits[platform].toLocaleString()} chars${platformAccounts.length === 0 ? ' • no account connected' : ''}`}
-                          className={`group flex items-center gap-2 pl-1.5 py-1.5 text-sm ${
-                            isSelected ? 'pr-2 text-foreground font-medium' : 'pr-3 text-muted-foreground'
-                          }`}
+                          className={`group flex items-center gap-2 pl-1.5 py-1.5 text-sm ${isSelected ? 'pr-2 text-foreground font-medium' : 'pr-3 text-muted-foreground'
+                            }`}
                         >
                           <span
-                            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                              isSelected ? '' : 'grayscale opacity-50 group-hover:opacity-80'
-                            }`}
+                            className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-all ${isSelected ? '' : 'grayscale opacity-50 group-hover:opacity-80'
+                              }`}
                             style={{ background: meta.bg }}
                           >
                             <Icon className="w-3.5 h-3.5 text-white" />
@@ -1110,11 +1130,10 @@ export default function ComposePage() {
                           <span>{meta.label}</span>
                           {isSelected && (
                             <span
-                              className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${
-                                platformAccounts.length === 0
-                                  ? 'bg-amber-100 text-amber-700'
-                                  : 'bg-muted text-muted-foreground'
-                              }`}
+                              className={`text-[10px] tabular-nums px-1.5 py-0.5 rounded-full ${platformAccounts.length === 0
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-muted text-muted-foreground'
+                                }`}
                             >
                               {platformAccounts.length === 0
                                 ? 'no acct'
@@ -1133,9 +1152,8 @@ export default function ComposePage() {
                             onClick={() => setOpenPanel(isPanelOpen ? null : platform)}
                             title="Accounts & customize"
                             aria-expanded={isPanelOpen}
-                            className={`mr-1 w-6 h-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors ${
-                              isPanelOpen ? 'bg-muted text-foreground' : ''
-                            }`}
+                            className={`mr-1 w-6 h-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors ${isPanelOpen ? 'bg-muted text-foreground' : ''
+                              }`}
                           >
                             <ChevronDown
                               className={`w-3.5 h-3.5 transition-transform ${isPanelOpen ? 'rotate-180' : ''}`}
@@ -1209,30 +1227,26 @@ export default function ComposePage() {
                                 key={account.id}
                                 type="button"
                                 onClick={() => handleToggleAccount(account.id)}
-                                className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
-                                  isChecked ? 'bg-primary/5 hover:bg-primary/10' : 'hover:bg-muted/60'
-                                }`}
+                                className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${isChecked ? 'bg-primary/5 hover:bg-primary/10' : 'hover:bg-muted/60'
+                                  }`}
                               >
                                 <span
-                                  className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 transition-all ${
-                                    isChecked
-                                      ? 'bg-primary text-primary-foreground'
-                                      : 'bg-muted text-muted-foreground grayscale opacity-60'
-                                  }`}
+                                  className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 transition-all ${isChecked
+                                    ? 'bg-primary text-primary-foreground'
+                                    : 'bg-muted text-muted-foreground grayscale opacity-60'
+                                    }`}
                                 >
                                   {account.accountName.slice(0, 1).toUpperCase()}
                                 </span>
                                 <span
-                                  className={`text-sm truncate flex-1 ${
-                                    isChecked ? 'text-foreground font-medium' : 'text-muted-foreground/70'
-                                  }`}
+                                  className={`text-sm truncate flex-1 ${isChecked ? 'text-foreground font-medium' : 'text-muted-foreground/70'
+                                    }`}
                                 >
                                   {account.accountName}
                                 </span>
                                 <span
-                                  className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                                    isChecked ? 'bg-primary border-primary' : 'border-border bg-background'
-                                  }`}
+                                  className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${isChecked ? 'bg-primary border-primary' : 'border-border bg-background'
+                                    }`}
                                 >
                                   {isChecked && <Check className="w-3 h-3 text-primary-foreground" />}
                                 </span>
@@ -1264,11 +1278,10 @@ export default function ComposePage() {
                         <button
                           type="button"
                           onClick={() => openCustomize(panelPlatform)}
-                          className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md border transition-colors ${
-                            panelHasOverride
-                              ? 'text-amber-700 bg-amber-100 border-amber-300 hover:bg-amber-200'
-                              : 'text-primary bg-primary/5 border-primary/30 hover:bg-primary/10'
-                          }`}
+                          className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md border transition-colors ${panelHasOverride
+                            ? 'text-amber-700 bg-amber-100 border-amber-300 hover:bg-amber-200'
+                            : 'text-primary bg-primary/5 border-primary/30 hover:bg-primary/10'
+                            }`}
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           {panelHasOverride ? 'Edit custom post' : `Customize for ${panelMeta.label}`}
@@ -1290,6 +1303,16 @@ export default function ComposePage() {
                     className="w-full text-sm px-3.5 py-2.5 border border-amber-300 bg-amber-50 rounded-lg outline-none focus:border-amber-500 placeholder:text-amber-700/40 resize-none"
                   />
                 )}
+
+                <div className="flex justify-end">
+                  <Link
+                    href={`/employee-post${selectedPlatforms.length ? `?platforms=${selectedPlatforms.join(',')}` : ''}`}
+                    className="flex items-center gap-1.5 text-xs font-medium text-primary bg-primary/5 border border-primary/30 hover:bg-primary/10 px-3 py-1.5 rounded-lg transition-colors"
+                  >
+                    <Users2 className="w-3.5 h-3.5" />
+                    Employee post
+                  </Link>
+                </div>
 
                 {/* [CHANGED] key remounts the editor when a draft is loaded / form is cleared */}
                 <RichTextEditor
@@ -1467,9 +1490,8 @@ export default function ComposePage() {
                         key={platform}
                         type="button"
                         onClick={() => setPreviewPlatform(platform)}
-                        className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-all ${
-                          isActive ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : 'opacity-50 hover:opacity-100'
-                        }`}
+                        className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-all ${isActive ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : 'opacity-50 hover:opacity-100'
+                          }`}
                         style={{ background: meta.bg }}
                         title={isCustom ? `${meta.label} (custom version)` : meta.label}
                       >

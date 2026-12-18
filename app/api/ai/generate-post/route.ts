@@ -1,3 +1,4 @@
+// app/api/ai/generate-post/route.ts
 import Anthropic from '@anthropic-ai/sdk'
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
