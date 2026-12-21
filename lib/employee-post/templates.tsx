@@ -12,7 +12,8 @@ const NAME_FONT = SANS
 
 // Cream template image sizes (fraction of canvas width). Tweak to taste.
 const BALLOON_TR_W = 0.32 // top-right   (public/image/temp/balloon/1.png)
-const BALLOON_BL_W = 0.48 // bottom-left  (public/image/temp/balloon/2.webp)
+// const BALLOON_BL_W = 0.48 // bottom-left  (public/image/temp/balloon/2.webp)
+const BALLOON_BL_W = 0.32
 const CAKE_W = 0.24 // bottom-right (public/image/temp/cake/2.png)
 const CAKE_MAX_H = 0.3 // cake never taller than this fraction of canvas height
 
@@ -949,6 +950,195 @@ export function Ember(d: CardData): ReactElement {
       {d.subline ? (
         <div style={{ position: 'absolute', left: u(110), top: oy + u(d.designation ? 962 : 928), width: u(860), display: 'flex', justifyContent: 'center', textAlign: 'center', ...ms, lineHeight: 1.35, color: '#DCE4F7' }}>{d.subline}</div>
       ) : null}
+    </div>
+  )
+}
+
+/* ---------- shared helpers: blue templates ---------- */
+
+const svgUri = (svg: string) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
+
+// design is 1080 wide; portrait me content beech me aata hai
+function frame(d: CardData) {
+  const s = d.w / 1080
+  return {
+    u: (n: number) => Math.round(n * s),
+    oy: Math.max(0, Math.round((d.h - d.w) / 2)),
+    H: Math.round(d.h / s),
+  }
+}
+
+// shrink long text so it fits in the given width
+const fit = (text: string, max: number, width: number) =>
+  Math.min(max, Math.floor(width / (Math.max(1, text.length) * 0.72)))
+
+/* ---------- 8. Blue Split ---------- */
+
+const STRIPES_URI = svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+<defs><clipPath id="c"><circle cx="90" cy="90" r="90"/></clipPath></defs>
+<g clip-path="url(#c)" stroke="#FFFFFF" stroke-width="4">
+${Array.from({ length: 30 }, (_, i) => `<line x1="${i * 13 - 180}" y1="180" x2="${i * 13}" y2="0"/>`).join('')}
+</g></svg>`)
+
+export function BlueSplit(d: CardData): ReactElement {
+  const { w, h, styles } = d
+  const { u, oy } = frame(d)
+  const cream = '#FFFDF0'
+  const rest = continuation(d)
+  const longestWord = rest.split(/\s+/).reduce((a, b) => (b.length > a.length ? b : a), '')
+  const hdBase = rest.length > 24 ? 54 : rest.length > 14 ? 66 : 100
+
+  const sc = textStyle(styles, 'script', u(fit(d.script, 160, 760)), SCRIPT)
+  const hd = textStyle(styles, 'headline', u(fit(longestWord, hdBase, 450)), SANS)
+  const nm = textStyle(styles, 'name', u(d.name.length > 20 ? 34 : d.name.length > 14 ? 42 : 52), SANS)
+  const rl = textStyle(styles, 'role', u(24), SANS)
+  const ms = textStyle(styles, 'message', u(d.subline.length > 160 ? 21 : 24), SANS)
+
+  return (
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: 'linear-gradient(170deg,#285269 0%,#1F4A6E 55%,#152A6E 100%)', fontFamily: SANS, color: cream }}>
+      <div style={{ position: 'absolute', left: u(730), top: 0, width: u(350), height: h, display: 'flex', background: 'rgba(255,255,255,0.09)' }} />
+      <img src={STRIPES_URI} width={u(180)} height={u(180)} style={{ position: 'absolute', left: u(-100), top: oy + u(480) }} />
+      <img src={STRIPES_URI} width={u(180)} height={u(180)} style={{ position: 'absolute', left: u(890), top: oy + u(850) }} />
+
+      <div style={{ position: 'absolute', top: u(56), right: u(56), display: 'flex' }}>
+        <LogoPill d={d} height={u(64)} maxW={u(260)} />
+      </div>
+
+      <div style={{ position: 'absolute', left: u(100), top: oy + u(120), display: 'flex', ...sc, fontWeight: 400, lineHeight: 1.2 }}>{d.script}</div>
+      <div style={{ position: 'absolute', left: u(100), top: oy + u(320), width: u(450), display: 'flex', ...hd, fontWeight: 700, textTransform: 'uppercase', lineHeight: 1.05 }}>{rest}</div>
+
+      <div style={{ position: 'absolute', left: u(560), top: oy + u(260), width: u(440), height: u(660), display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderRadius: u(32), background: '#CBD5E1' }}>
+        {d.photo ? (
+          <img src={d.photo} width={u(440)} height={u(660)} style={{ objectFit: 'cover', borderRadius: u(32) }} />
+        ) : (
+          <div style={{ display: 'flex', fontSize: u(150), fontWeight: 700, color: '#1F4A6E' }}>{initials(d.name)}</div>
+        )}
+      </div>
+
+      <div style={{ position: 'absolute', left: u(100), top: oy + u(600), width: u(530), minHeight: u(150), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: `${u(16)}px ${u(24)}px`, borderRadius: u(8), background: '#4C648F', textAlign: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', ...nm, fontWeight: 700, lineHeight: 1.15 }}>{d.name}</div>
+        {d.designation ? <div style={{ display: 'flex', marginTop: u(8), ...rl }}>{d.designation}</div> : null}
+      </div>
+
+      {d.subline ? (
+        <div style={{ position: 'absolute', left: u(100), top: oy + u(785), width: u(420), display: 'flex', ...ms, lineHeight: 1.4, color: '#DCE7F7' }}>{d.subline}</div>
+      ) : null}
+
+      {d.badge ? (
+        <div style={{ position: 'absolute', right: u(100), top: oy + u(890), display: 'flex', padding: `${u(12)}px ${u(34)}px`, borderRadius: u(40), background: cream, color: '#152A6E', fontSize: u(32), fontWeight: 700 }}>{d.badge}</div>
+      ) : null}
+
+      <div style={{ position: 'absolute', left: u(100), bottom: u(42), display: 'flex', fontSize: u(26) }}>{d.site}</div>
+    </div>
+  )
+}
+
+/* ---------- 9. Blue Wave (id: blueframe) ---------- */
+
+export function BlueFrame(d: CardData): ReactElement {
+  const { w, h, styles } = d
+  const { u, oy, H } = frame(d)
+  const blue = '#1D5FAE', navy = '#0B2559', light = '#9DD1FF'
+  const y = (n: number) => n + oy // SVG design units
+  const rest = continuation(d)
+
+  const bgUri = svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${H}" viewBox="0 0 1080 ${H}">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#0B2559"/><stop offset="1" stop-color="#1D6FC4"/>
+</linearGradient></defs>
+<path d="M0 0 H1080 V${y(522)} C800 ${y(662)} 280 ${y(662)} 0 ${y(522)} Z" fill="#9DD1FF"/>
+<path d="M0 0 H1080 V${y(500)} C800 ${y(640)} 280 ${y(640)} 0 ${y(500)} Z" fill="url(#g)"/>
+<circle cx="1030" cy="60" r="230" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="46"/>
+<circle cx="40" cy="${y(420)}" r="150" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="30"/>
+</svg>`)
+
+  const sc = textStyle(styles, 'script', u(fit(d.script, 132, 800)), SCRIPT)
+  const hd = textStyle(styles, 'headline', u(rest.length > 24 ? 26 : 34), SANS)
+  const nm = textStyle(styles, 'name', u(fit(d.name, 60, 880)), SANS)
+  const rl = textStyle(styles, 'role', u(24), SANS)
+  const ms = textStyle(styles, 'message', u(d.subline.length > 140 ? 20 : 23), SANS)
+
+  return (
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: '#FFFFFF', fontFamily: SANS, color: navy }}>
+      <img src={bgUri} width={w} height={h} style={{ position: 'absolute', top: 0, left: 0 }} />
+
+      <div style={{ position: 'absolute', top: u(40), left: u(44), display: 'flex' }}>
+        <LogoPill d={d} height={u(68)} maxW={u(220)} />
+      </div>
+
+      <div style={{ position: 'absolute', left: 0, top: oy + u(125), width: w, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        <div style={{ display: 'flex', ...sc, fontWeight: 700, color: '#FFFFFF', lineHeight: 1.15 }}>{d.script}</div>
+        <div style={{ display: 'flex', marginTop: u(4), ...hd, fontWeight: 700, color: light, textTransform: 'uppercase', letterSpacing: u(6) }}>{rest}</div>
+      </div>
+
+      <div style={{ position: 'absolute', left: u(346), top: oy + u(362), display: 'flex', borderRadius: u(388), border: `${u(14)}px solid #FFFFFF`, boxShadow: `0 ${u(18)}px ${u(40)}px rgba(11,37,89,0.35)` }}>
+        <Photo photo={d.photo} name={d.name} size={u(360)} radius={u(360)} bw={0} bc="#FFFFFF" color={blue} />
+      </div>
+
+      <div style={{ position: 'absolute', left: u(90), top: oy + u(766), width: u(900), display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <div style={{ display: 'flex', ...nm, fontWeight: 700, textTransform: 'uppercase', lineHeight: 1.15 }}>{d.name}</div>
+        {d.designation ? (
+          <div style={{ display: 'flex', marginTop: u(10), padding: `${u(8)}px ${u(30)}px`, borderRadius: u(40), background: blue, color: '#FFFFFF', ...rl, fontWeight: 700 }}>{d.designation}</div>
+        ) : null}
+        {d.subline ? (
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: u(16), maxWidth: u(840), ...ms, lineHeight: 1.35, color: '#475569' }}>{d.subline}</div>
+        ) : null}
+      </div>
+
+      <div style={{ position: 'absolute', left: 0, bottom: u(22), width: w, display: 'flex', justifyContent: 'center', fontSize: u(21), fontWeight: 700, color: blue }}>{d.site}</div>
+    </div>
+  )
+}
+
+/* ---------- 10. Blue Card ---------- */
+
+export function BlueCard(d: CardData): ReactElement {
+  const { w, h, styles } = d
+  const { u, oy, H } = frame(d)
+  const navy = '#0B3A75', light = '#5EB3F6'
+
+  // Welcome ke default text par "New / Employee"; user edit kare ya dusra occasion ho to uska text
+  const isWelcome = d.script.trim() === 'Welcome'
+  const top = isWelcome ? 'New' : d.script
+  const big = isWelcome && d.headline.trim() === 'Welcome to the team' ? 'Employee' : continuation(d)
+
+  const bgUri = svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${H}" viewBox="0 0 1080 ${H}">
+<path d="M0 0 H230 C130 90 50 210 0 350 Z" fill="#5EB3F6"/>
+<path d="M0 0 H180 C100 80 35 180 0 290 Z" fill="#FFFFFF"/>
+<path d="M1080 ${H} H850 C950 ${H - 90} 1030 ${H - 210} 1080 ${H - 350} Z" fill="#5EB3F6"/>
+<path d="M1080 ${H} H900 C980 ${H - 80} 1045 ${H - 180} 1080 ${H - 290} Z" fill="#FFFFFF"/>
+</svg>`)
+
+  const sc = textStyle(styles, 'script', u(fit(top, 100, 800)), SCRIPT)
+  const hd = textStyle(styles, 'headline', u(big.length > 14 ? 56 : fit(big, 136, 800)), SANS)
+  const nm = textStyle(styles, 'name', u(fit(d.name, 52, 640)), SANS)
+  const rl = textStyle(styles, 'role', u(28), SANS)
+  const ms = textStyle(styles, 'message', u(d.subline.length > 120 ? 18 : 22), SANS)
+
+  return (
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: navy, fontFamily: SANS, color: navy }}>
+      <img src={bgUri} width={w} height={h} style={{ position: 'absolute', top: 0, left: 0 }} />
+
+      <div style={{ position: 'absolute', left: 0, top: oy + u(50), width: w, display: 'flex', justifyContent: 'center', ...sc, fontWeight: 700, color: light, lineHeight: 1.1 }}>{top}</div>
+      <div style={{ position: 'absolute', left: u(80), top: oy + u(155), width: u(920), display: 'flex', justifyContent: 'center', textAlign: 'center', ...hd, fontWeight: 700, color: '#FFFFFF', textTransform: 'uppercase', lineHeight: 1.05 }}>{big}</div>
+
+      <div style={{ position: 'absolute', left: u(190), top: oy + u(350), width: u(700), height: u(550), display: 'flex', overflow: 'hidden', borderRadius: u(40), background: '#FFFFFF', boxShadow: `0 ${u(18)}px ${u(40)}px rgba(0,0,0,0.3)` }}>
+        <div style={{ display: 'flex', width: u(700), height: u(170), background: 'linear-gradient(180deg,#3B9BE8 0%,#1673C8 100%)' }} />
+      </div>
+
+      <div style={{ position: 'absolute', left: u(352), top: oy + u(298), display: 'flex', borderRadius: u(376), border: `${u(12)}px solid #FFFFFF` }}>
+        <Photo photo={d.photo} name={d.name} size={u(352)} radius={u(352)} bw={0} bc="#FFFFFF" color={navy} />
+      </div>
+
+      <div style={{ position: 'absolute', left: u(220), top: oy + u(690), width: u(640), display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <div style={{ display: 'flex', ...nm, fontWeight: 700, textTransform: 'uppercase', lineHeight: 1.15 }}>{d.name}</div>
+        {d.designation ? <div style={{ display: 'flex', marginTop: u(4), ...rl }}>{d.designation}</div> : null}
+        {d.subline ? <div style={{ display: 'flex', justifyContent: 'center', marginTop: u(12), ...ms, lineHeight: 1.35, color: '#475569' }}>{d.subline}</div> : null}
+      </div>
+
+      <div style={{ position: 'absolute', left: 0, bottom: u(48), width: w, display: 'flex', justifyContent: 'center' }}>
+        <LogoPill d={d} height={u(64)} maxW={u(300)} />
+      </div>
     </div>
   )
 }
