@@ -2,7 +2,7 @@
 // Satori (next/og) layouts. Every multi-child div needs display:flex.
 import type { ReactElement } from 'react'
 import type { DecorId, LayoutId, Palette, TemplateId } from './config'
-import { Corporate, Sky, Ribbon, Gold, Cream, Navy, Ember, BlueSplit, BlueFrame, BlueCard, Photo } from './templates'
+import { Corporate, Sky, Ribbon, Gold, Cream, Navy, Ember, BlueSplit, BlueFrame, BlueCard, Lantern, Bauble, Photo } from './templates'
 import { textStyle, type TextStyles } from './fonts'
 
 export interface CardImage {
@@ -323,6 +323,8 @@ export function renderCard(d: CardData): ReactElement {
     case 'bluesplit': return BlueSplit(d)
     case 'blueframe': return BlueFrame(d)
     case 'bluecard': return BlueCard(d)
+    case 'lantern': return Lantern(d)
+    case 'bauble': return Bauble(d)
   }
   if (d.layout === 'split') return Split(d)
   if (d.layout === 'poster') return Poster(d)

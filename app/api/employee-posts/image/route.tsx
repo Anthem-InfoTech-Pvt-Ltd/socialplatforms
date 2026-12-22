@@ -381,9 +381,13 @@ export async function POST(request: Request) {
       ? await loadBg(format.w, format.h)
       : templateId === 'navy'
         ? await loadBg(format.w, format.h, 'bg-2', '#0A1840', true)
-        : templateId === 'ribbon'
-          ? (await loadDecor('bg', '1', ['png'], 1080))?.uri ?? null
-          : null
+        : templateId === 'lantern'
+          ? await loadBg(format.w, Math.round(format.w * 1063 / 736), 'bg-5', '#0A1238')
+          : templateId === 'bauble'
+            ? await loadBg(format.w, Math.round(format.w * 1069 / 1200), 'bg-6', '#0B1027') // yahan image ka naam
+            : templateId === 'ribbon'
+              ? (await loadDecor('bg', '1', ['png'], 1080))?.uri ?? null
+              : null
 
   try {
     const element = renderCard({

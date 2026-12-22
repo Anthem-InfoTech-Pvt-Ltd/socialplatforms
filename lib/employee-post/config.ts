@@ -303,7 +303,7 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.anthemi
 export const SITE_LABEL = SITE_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'info@antheminfotech.com'
 
-export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream' | 'navy' | 'ember' | 'bluesplit' | 'blueframe' | 'bluecard'
+export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream' | 'navy' | 'ember' | 'bluesplit' | 'blueframe' | 'bluecard' | 'lantern' | 'bauble'
 
 export type LogoId = 'logo_1' | 'logo_2'
 export const LOGO_OPTIONS: LogoId[] = ['logo_1', 'logo_2']
@@ -332,6 +332,8 @@ export const TEMPLATE_LIST: TemplateDef[] = [
   { id: 'bluesplit', label: 'Blue Split', hint: 'Photo right, bold title', bg: 'linear-gradient(160deg,#1F4E6B,#152A6E)', accent: '#FFFDF0', frame: 'round', occasions: 'all', defaultLogo: 'logo_1' },
   { id: 'blueframe', label: 'Blue Wave', hint: 'Curved header, round photo', bg: 'linear-gradient(180deg,#1D5FAE 55%,#FFFFFF 55%)', accent: '#9DD1FF', frame: 'circle', occasions: ['welcome', 'promotion', 'achievement', 'farewell'], defaultLogo: 'logo_2' },
   { id: 'bluecard', label: 'Blue Card', hint: 'Card with round photo', bg: '#0B3A75', accent: '#5EB3F6', frame: 'circle', occasions: ['welcome', 'promotion', 'achievement', 'farewell'], defaultLogo: 'logo_1' },
+  { id: 'lantern', label: 'Lantern Night', hint: 'Warm lights, centered', bg: 'linear-gradient(160deg,#0A1238,#182660)', accent: '#E5C468', frame: 'circle', occasions: ['birthday', 'marriage'] },
+  { id: 'bauble', label: 'Golden Baubles', hint: 'Festive navy & gold', bg: 'linear-gradient(160deg,#0B1027,#1A2450)', accent: '#E5C468', frame: 'circle', occasions: ['birthday', 'marriage'] },
 ]
 
 // Fixed defaults. They never follow the occasion; they change only when the user picks something.

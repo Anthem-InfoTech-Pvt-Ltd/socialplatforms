@@ -549,43 +549,77 @@ export function Ribbon(d: CardData): ReactElement {
 
 export function Gold(d: CardData): ReactElement {
   const { w, h, styles } = d
-  const gold = '#E5C468', pale = '#F3D98B'
+  const { u, oy, H } = frame(d)
+  const gold = '#E5C468', pale = '#F6DE97', dark = '#2B1F04'
   const tag = subTitle(d)
-  const hs = tag.length > 24 ? 50 : 62
+  const P = 340
+  const cy = oy + 465 // photo ka center (design px)
 
-  const sc = textStyle(styles, 'script', 110, SCRIPT)
-  const nm = textStyle(styles, 'name', d.name.length > 18 ? 38 : 48, SANS)
-  const hd = textStyle(styles, 'headline', hs, SCRIPT)
-  const rl = textStyle(styles, 'role', 30, SANS)
-  const ms = textStyle(styles, 'message', d.subline.length > 110 ? 24 : 27, SANS)
+  // sunburst rays
+  const rays = Array.from({ length: 28 }, (_, i) => {
+    const a = (i * Math.PI * 2) / 28
+    const p = (ang: number) => `${540 + Math.cos(ang) * 620},${cy + Math.sin(ang) * 620}`
+    return `<polygon points="540,${cy} ${p(a)} ${p(a + 0.07)}" fill="#E5C468" fill-opacity="0.07"/>`
+  }).join('')
+
+  // gold confetti (sides par)
+  const confetti = Array.from({ length: 70 }, (_, i) => {
+    const x = i % 2 ? 50 + ((i * 37) % 230) : 800 + ((i * 53) % 230)
+    const y = 60 + ((i * 149) % (H - 140))
+    return i % 3
+      ? `<circle cx="${x}" cy="${y}" r="${2 + (i % 4)}" fill="#F6DE97" fill-opacity="0.7"/>`
+      : `<rect x="${x}" y="${y}" width="7" height="18" rx="3" fill="#D4A937" transform="rotate(${(i * 41) % 180} ${x} ${y})"/>`
+  }).join('')
+
+  const balloon = (x: number, y: number, r: number) =>
+    `<path d="M${x} ${y + r * 1.25} q -24 60 0 115 t 0 115" fill="none" stroke="#C9A24B" stroke-width="2"/>
+     <ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.22}" fill="url(#b)"/>
+     <path d="M${x - 9} ${y + r * 1.34} L${x} ${y + r * 1.18} L${x + 9} ${y + r * 1.34} Z" fill="#B98F2E"/>`
+
+  const corner = (x: number, y: number, sx: number, sy: number) =>
+    `<path transform="translate(${x} ${y}) scale(${sx} ${sy})" d="M0 90 V0 H90 M16 66 V16 H66" fill="none" stroke="#E5C468" stroke-width="4"/>`
+
+  const bgUri = svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${H}" viewBox="0 0 1080 ${H}">
+<defs>
+<radialGradient id="g" cx="540" cy="${cy}" r="700" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3A2B0A"/><stop offset="0.55" stop-color="#14100A"/><stop offset="1" stop-color="#050505"/></radialGradient>
+<radialGradient id="b" cx="0.35" cy="0.3" r="0.75"><stop offset="0" stop-color="#FFF1BC"/><stop offset="0.45" stop-color="#D4A937"/><stop offset="1" stop-color="#6E4F0E"/></radialGradient>
+</defs>
+<rect width="1080" height="${H}" fill="url(#g)"/>
+${rays}${confetti}
+${balloon(128, oy + 390, 66)}${balloon(212, oy + 540, 44)}${balloon(952, oy + 390, 66)}${balloon(868, oy + 540, 44)}
+${corner(28, 28, 1, 1)}${corner(1052, 28, -1, 1)}${corner(28, H - 28, 1, -1)}${corner(1052, H - 28, -1, -1)}
+</svg>`)
+
+  const sc = textStyle(styles, 'script', u(Math.min(128, Math.floor(880 / (Math.max(1, d.script.length) * 0.48)))), SCRIPT)
+  const nm = textStyle(styles, 'name', u(fit(d.name, 50, 660)), SANS)
+  const hd = textStyle(styles, 'headline', u(tag.length > 24 ? 44 : 54), SCRIPT)
+  const rl = textStyle(styles, 'role', u(25), SANS)
+  const ms = textStyle(styles, 'message', u(d.subline.length > 130 ? 23 : 26), SANS)
 
   return (
-    <div style={{ position: 'relative', width: w, height: h, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: '40px 60px 36px', background: '#070707', fontFamily: SANS, color: '#FFFFFF' }}>
-      {[[0.1, 0.02, 360], [0.62, 0.0, 420], [0.35, 0.14, 300]].map(([x, y, s], i) => (
-        <div key={i} style={{ position: 'absolute', left: x * w - s / 2, top: y * h, width: s, height: s, borderRadius: s, display: 'flex', background: `radial-gradient(circle, ${rgba(gold, 0.2)} 0%, rgba(0,0,0,0) 70%)` }} />
-      ))}
-      <div style={{ position: 'absolute', left: -240, top: Math.round(h * 0.6), width: 1560, height: 420, borderRadius: 210, display: 'flex', border: `2px solid ${rgba(gold, 0.45)}`, transform: 'rotate(-9deg)' }} />
-      <div style={{ position: 'absolute', left: -240, top: Math.round(h * 0.66), width: 1560, height: 420, borderRadius: 210, display: 'flex', border: `2px solid ${rgba(gold, 0.28)}`, transform: 'rotate(-5deg)' }} />
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: '#070707', fontFamily: SANS, color: '#FFFFFF' }}>
+      <img src={bgUri} width={w} height={h} style={{ position: 'absolute', top: 0, left: 0 }} />
 
-      <div style={{ position: 'absolute', top: 34, left: 38, display: 'flex' }}>
-        <LogoPill d={d} height={44} maxW={190} />
+      <div style={{ position: 'absolute', left: 0, top: u(46), width: w, display: 'flex', justifyContent: 'center' }}>
+        <LogoPill d={d} height={u(44)} maxW={u(200)} />
       </div>
 
-      <div style={{ display: 'flex', marginTop: 34, ...sc, fontWeight: 700, color: pale, lineHeight: 1.1 }}>{d.script}</div>
+      <div style={{ position: 'absolute', left: u(80), top: oy + u(135), width: u(920), height: u(865), display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <div style={{ display: 'flex', ...sc, fontWeight: 700, color: pale, lineHeight: 1.1, textShadow: `0 0 ${u(30)}px ${rgba(gold, 0.55)}` }}>{d.script}</div>
 
-      <div style={{ display: 'flex', position: 'relative', width: 420, height: 420, alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ position: 'absolute', width: 420, height: 420, borderRadius: 420, display: 'flex', border: `4px solid ${gold}` }} />
-        <Photo photo={d.photo} name={d.name} size={360} radius={360} bw={6} bc={gold} color={gold} />
+        <div style={{ position: 'relative', display: 'flex', width: u(P + 40), height: u(P + 40), marginTop: u(5), alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ position: 'absolute', left: 0, top: 0, width: u(P + 40), height: u(P + 40), borderRadius: u(P + 40), display: 'flex', border: `${u(3)}px solid ${gold}` }} />
+          <Photo photo={d.photo} name={d.name} size={u(P)} radius={u(P)} bw={u(10)} bc={gold} color={gold} shadow={`0 0 ${u(70)}px ${rgba(gold, 0.6)}`} />
+        </div>
+
+        <div style={{ display: 'flex', marginTop: u(-24), padding: `${u(12)}px ${u(56)}px`, borderRadius: u(50), border: `${u(3)}px solid #FFF1BC`, background: 'linear-gradient(90deg,#B98F2E 0%,#FBE7A6 50%,#B98F2E 100%)', color: dark, ...nm, fontWeight: 700, letterSpacing: u(3), textTransform: 'uppercase', boxShadow: `0 ${u(12)}px ${u(28)}px rgba(0,0,0,0.65)` }}>{d.name}</div>
+
+        {d.designation ? <div style={{ display: 'flex', marginTop: u(16), ...rl, fontWeight: 700, letterSpacing: u(7), color: gold, textTransform: 'uppercase' }}>{d.designation}</div> : null}
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: u(10), ...hd, fontWeight: 700, color: '#FFFFFF' }}>{tag}</div>
+        {d.subline ? <div style={{ display: 'flex', justifyContent: 'center', marginTop: u(10), maxWidth: u(740), ...ms, lineHeight: 1.4, color: '#F1EAD8' }}>{d.subline}</div> : null}
       </div>
 
-      <div style={{ display: 'flex', marginTop: -22, padding: '12px 64px', borderRadius: 6, background: 'linear-gradient(90deg,#B98F2E 0%,#F3D98B 50%,#B98F2E 100%)', color: '#3A2A06', ...nm, fontWeight: 700, letterSpacing: 4, textTransform: 'uppercase', boxShadow: '0 14px 30px rgba(0,0,0,0.5)' }}>
-        {d.name}
-      </div>
-
-      <div style={{ display: 'flex', ...hd, fontWeight: 700, color: '#FFFFFF', textAlign: 'center', justifyContent: 'center' }}>{tag}</div>
-      {d.designation ? <div style={{ display: 'flex', ...rl, letterSpacing: 6, color: gold, textTransform: 'uppercase' }}>{d.designation}</div> : null}
-      {d.subline ? <div style={{ display: 'flex', maxWidth: 860, textAlign: 'center', justifyContent: 'center', ...ms, lineHeight: 1.4, color: '#E5E7EB' }}>{d.subline}</div> : null}
-      <div style={{ display: 'flex', fontSize: 22, letterSpacing: 4, color: gold }}>{d.site}</div>
+      <div style={{ position: 'absolute', left: 0, bottom: u(48), width: w, display: 'flex', justifyContent: 'center', fontSize: u(22), letterSpacing: u(4), color: gold }}>{d.site}</div>
     </div>
   )
 }
@@ -1139,6 +1173,144 @@ export function BlueCard(d: CardData): ReactElement {
       <div style={{ position: 'absolute', left: 0, bottom: u(48), width: w, display: 'flex', justifyContent: 'center' }}>
         <LogoPill d={d} height={u(64)} maxW={u(300)} />
       </div>
+    </div>
+  )
+}
+
+
+/* ---------- 11 & 12. Lantern Night (bg-5) + Golden Baubles (bg-6) ---------- */
+
+function Festive(d: CardData, side: boolean): ReactElement {
+  const { w, h, styles, bg } = d
+  const { u, oy } = frame(d)
+  const gold = '#E5C468', pale = '#FFE9A8', base = side ? '#0B1027' : '#0A1238'
+
+  // side = baubles right me hain, isliye content left column me
+  const colX = side ? 50 : 60
+  const colW = side ? 560 : 960
+  const P = side ? 310 : 380
+
+  // bg-5 = 736x1063, bg-6 = 1200x1069 (stretch nahi hogi)
+  const imgH = Math.round(w / (side ? 1200 / 1069 : 736 / 1063))
+  const imgTop = side ? 0 : -u(oy ? 140 : 230)
+
+  const lines = side ? d.script.trim().split(/\s+/) : [d.script]
+  const longest = Math.max(1, ...lines.map((l) => l.length))
+  const titleSize = Math.min(side ? 104 : 120, Math.floor(colW / (longest * 0.5)))
+  const sub = subTitle(d)
+
+  const sc = textStyle(styles, 'script', u(titleSize), SCRIPT)
+  const hd = textStyle(styles, 'headline', u(sub.length > 24 ? 22 : 27), SANS)
+  const nm = textStyle(styles, 'name', u(fit(d.name, 52, colW)), SANS)
+  const rl = textStyle(styles, 'role', u(24), SANS)
+  const ms = textStyle(styles, 'message', u(d.subline.length > 130 ? 21 : 24), SANS)
+
+  return (
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: base, fontFamily: SANS, color: '#FFFFFF' }}>
+      {bg ? <img src={bg} width={w} height={imgH} style={{ position: 'absolute', top: imgTop, left: 0 }} /> : null}
+      {side ? (
+        <div style={{ position: 'absolute', left: 0, top: imgH - u(160), width: w, height: u(162), display: 'flex', background: `linear-gradient(180deg, ${rgba(base, 0)} 0%, ${base} 100%)` }} />
+      ) : null}
+
+      <div style={{ position: 'absolute', top: u(40), left: u(44), display: 'flex' }}>
+        <LogoPill d={d} height={u(50)} maxW={u(210)} />
+      </div>
+
+      <div style={{ position: 'absolute', left: u(colX), top: oy + u(145), width: u(colW), height: u(850), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+        {lines.map((l, i) => (
+          <div key={i} style={{ display: 'flex', ...sc, fontWeight: 700, color: pale, lineHeight: 1.1, textShadow: `0 ${u(4)}px ${u(16)}px rgba(0,0,0,0.6)` }}>{l}</div>
+        ))}
+        {sub ? (
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: u(6), ...hd, fontWeight: 700, letterSpacing: u(3), textTransform: 'uppercase' }}>{sub}</div>
+        ) : null}
+
+        <div style={{ position: 'relative', display: 'flex', width: u(P), height: u(P), marginTop: u(28) }}>
+          <Photo photo={d.photo} name={d.name} size={u(P)} radius={u(P)} bw={u(8)} bc={gold} color={base} shadow={`0 0 ${u(44)}px ${rgba(gold, 0.45)}`} />
+          {d.badge ? (
+            <div style={{ position: 'absolute', left: 0, bottom: u(-16), width: u(P), display: 'flex', justifyContent: 'center' }}>
+              <div style={{ display: 'flex', padding: `${u(7)}px ${u(28)}px`, borderRadius: u(40), background: gold, color: base, fontSize: u(28), fontWeight: 700 }}>{d.badge}</div>
+            </div>
+          ) : null}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: u(32), ...nm, fontWeight: 700, textTransform: 'uppercase', lineHeight: 1.15 }}>{d.name}</div>
+        {d.designation ? (
+          <div style={{ display: 'flex', marginTop: u(8), ...rl, color: gold, letterSpacing: u(3), textTransform: 'uppercase' }}>{d.designation}</div>
+        ) : null}
+        {d.subline ? (
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: u(16), maxWidth: u(side ? 530 : 820), ...ms, lineHeight: 1.4, color: '#DCE4F7' }}>{d.subline}</div>
+        ) : null}
+      </div>
+
+      <div style={{ position: 'absolute', left: u(colX), bottom: u(28), width: u(colW), display: 'flex', justifyContent: 'center', fontSize: u(21), letterSpacing: u(3), color: gold }}>{d.site}</div>
+    </div>
+  )
+}
+
+export const Lantern = (d: CardData) => Festive(d, false)
+
+
+export function Bauble(d: CardData): ReactElement {
+  const { w, h, styles, bg } = d
+  const { u, oy } = frame(d)
+  const base = '#0B1027', gold = '#E5C468', pale = '#FFE29A'
+  const sub = subTitle(d)
+  const imgH = Math.round(w * 1069 / 1200)
+  const P = 320 // photo size
+
+  const sc = textStyle(styles, 'script', u(Math.min(128, Math.floor(920 / (Math.max(1, d.script.length) * 0.48)))), SCRIPT)
+  const hd = textStyle(styles, 'headline', u(sub.length > 24 ? 24 : 28), SANS)
+  const nm = textStyle(styles, 'name', u(fit(d.name, 50, 760)), SANS)
+  const rl = textStyle(styles, 'role', u(25), SANS)
+  const ms = textStyle(styles, 'message', u(d.subline.length > 130 ? 24 : 27), SANS)
+
+  const line = <div style={{ display: 'flex', width: u(70), height: u(2), background: gold }} />
+
+  return (
+    <div style={{ position: 'relative', width: w, height: h, display: 'flex', overflow: 'hidden', background: base, fontFamily: SANS, color: '#FFFFFF' }}>
+      {bg ? <img src={bg} width={w} height={imgH} style={{ position: 'absolute', top: 0, left: 0 }} /> : null}
+      <div style={{ position: 'absolute', left: 0, top: imgH - u(180), width: w, height: u(182), display: 'flex', background: `linear-gradient(180deg, ${rgba(base, 0)} 0%, ${base} 100%)` }} />
+      {/* dim layer: centre me zyada dark, taaki text saaf dikhe */}
+      <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, display: 'flex', background: `linear-gradient(90deg, ${rgba(base, 0.45)} 0%, ${rgba(base, 0.74)} 40%, ${rgba(base, 0.7)} 65%, ${rgba(base, 0.25)} 100%)` }} />
+
+      {/* double gold frame */}
+      <div style={{ position: 'absolute', left: u(22), top: u(22), width: w - u(44), height: h - u(44), display: 'flex', border: `${u(3)}px solid ${rgba(gold, 0.75)}`, borderRadius: u(18) }} />
+      <div style={{ position: 'absolute', left: u(34), top: u(34), width: w - u(68), height: h - u(68), display: 'flex', border: `1px solid ${rgba(gold, 0.4)}`, borderRadius: u(10) }} />
+
+      <div style={{ position: 'absolute', left: 0, top: u(48), width: w, display: 'flex', justifyContent: 'center' }}>
+        <LogoPill d={d} height={u(46)} maxW={u(210)} />
+      </div>
+
+      <div style={{ position: 'absolute', left: u(80), top: oy + u(135), width: u(920), height: u(865), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+        <div style={{ display: 'flex', ...sc, fontWeight: 700, color: pale, lineHeight: 1.1, textShadow: `0 ${u(4)}px ${u(18)}px rgba(0,0,0,0.85)` }}>{d.script}</div>
+        {sub ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: u(18), marginTop: u(4) }}>
+            {line}
+            <div style={{ display: 'flex', ...hd, fontWeight: 700, letterSpacing: u(3), textTransform: 'uppercase' }}>{sub}</div>
+            {line}
+          </div>
+        ) : null}
+
+        <div style={{ position: 'relative', display: 'flex', width: u(P + 32), height: u(P + 32), marginTop: u(24), alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ position: 'absolute', left: 0, top: 0, width: u(P + 32), height: u(P + 32), borderRadius: u(P + 32), display: 'flex', border: `${u(2)}px solid ${rgba(gold, 0.7)}` }} />
+          <Photo photo={d.photo} name={d.name} size={u(P)} radius={u(P)} bw={u(9)} bc={gold} color={base} shadow={`0 0 ${u(60)}px ${rgba(gold, 0.55)}`} />
+          {d.badge ? (
+            <div style={{ position: 'absolute', left: 0, bottom: u(-12), width: u(P + 32), display: 'flex', justifyContent: 'center' }}>
+              <div style={{ display: 'flex', padding: `${u(6)}px ${u(26)}px`, borderRadius: u(40), background: '#FFFFFF', color: base, fontSize: u(26), fontWeight: 700 }}>{d.badge}</div>
+            </div>
+          ) : null}
+        </div>
+
+        <div style={{ display: 'flex', marginTop: u(26), padding: `${u(10)}px ${u(46)}px`, borderRadius: u(50), background: 'linear-gradient(90deg,#B98F2E 0%,#FBE7A6 50%,#B98F2E 100%)', color: base, ...nm, fontWeight: 700, textTransform: 'uppercase', lineHeight: 1.15 }}>{d.name}</div>
+        {d.designation ? (
+          <div style={{ display: 'flex', marginTop: u(12), ...rl, fontWeight: 700, color: pale, letterSpacing: u(5), textTransform: 'uppercase' }}>{d.designation}</div>
+        ) : null}
+        {d.subline ? (
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: u(16), maxWidth: u(800), ...ms, lineHeight: 1.35, color: '#FFFFFF', textShadow: `0 ${u(2)}px ${u(8)}px rgba(0,0,0,0.9)` }}>{d.subline}</div>
+        ) : null}
+      </div>
+
+      <div style={{ position: 'absolute', left: 0, bottom: u(46), width: w, display: 'flex', justifyContent: 'center', fontSize: u(22), letterSpacing: u(3), color: gold }}>{d.site}</div>
     </div>
   )
 }
