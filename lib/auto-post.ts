@@ -158,13 +158,60 @@ async function notify(m: Meta, when: Date, imageUrl: string, origin: string) {
     host: process.env.SMTP_HOST, port, secure: port === 465,
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   })
+
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const label = OCCASIONS[m.occasion].label
-  await mail.sendMail({
-    from: process.env.SMTP_FROM ?? process.env.SMTP_USER,
-    to: process.env.AUTO_NOTIFY_EMAIL || 'nandani@antheminfotech.com',
-    subject: `Post scheduled: ${label} - ${m.name}`,
-    text: `${m.name} ki ${label} post schedule hui hai: ${when.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (IST).\n\nImage (naam ki spelling aur face check kar lein): ${imageUrl}\n\nCustomize yahan karein: ${origin}/compose`,
-  })
+  const date = when.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'full', timeStyle: 'short' })
+  const link = `${(process.env.APP_URL || origin).replace(/\/+$/, '')}/compose`
+
+  const row = (key: string, value: string) => `
+    <tr>
+      <td style="padding:12px 0;border-bottom:1px solid #e2e8f0;color:#64748b;width:180px">${key}</td>
+      <td style="padding:12px 0;border-bottom:1px solid #e2e8f0;color:#0f172a;font-weight:600">${esc(value)}</td>
+    </tr>`
+
+  const html = `
+  <div style="margin:0;padding:0;width:100%;background:#ffffff;font-family:Arial,Helvetica,sans-serif">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;background:#ffffff">
+      <tr>
+        <td style="background:#0b3a75;padding:28px 32px;color:#ffffff">
+          <div style="font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#9dd1ff">${esc(COMPANY)}</div>
+          <div style="font-size:24px;font-weight:700;margin-top:6px">A new post has been scheduled</div>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:28px 32px;font-size:15px;line-height:1.6;color:#334155">
+          <p style="margin:0 0 16px">Hello,</p>
+          <p style="margin:0 0 20px">A ${esc(label.toLowerCase())} post has been created automatically. Please review it before it is published.</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;font-size:15px;margin-bottom:24px">
+            ${row('Employee', m.name)}
+            ${m.designation ? row('Designation', m.designation) : ''}
+            ${row('Occasion', label)}
+            ${row('Scheduled for', `${date} (IST)`)}
+          </table>
+          <img src="${esc(imageUrl)}" width="600" alt="Post preview" style="display:block;width:100%;max-width:600px;height:auto;margin:0 auto;border:1px solid #e2e8f0;border-radius:8px" />
+          <div style="text-align:center;margin:28px 0 20px">
+            <a href="${esc(link)}" style="display:inline-block;background:#1673c8;color:#ffffff;text-decoration:none;font-weight:700;padding:13px 32px;border-radius:8px">Review &amp; Customize</a>
+          </div>
+          <p style="margin:0;font-size:13px;color:#64748b;text-align:center">Please check the name spelling, photo and caption. If no changes are needed, the post will be published at the scheduled time.</p>
+        </td>
+      </tr>
+      <tr>
+        <td style="background:#f8fafc;padding:18px 32px;text-align:center;font-size:12px;color:#94a3b8">
+          This is an automated email from the ${esc(COMPANY)} social media dashboard.
+        </td>
+      </tr>
+    </table>
+  </div>`
+
+await mail.sendMail({
+  from: process.env.SMTP_FROM ?? process.env.SMTP_USER,
+  to: 'nandani@antheminfotech.com, diljeet@antheminfotech.com',
+  subject: `Review required: ${label} post for ${m.name}`,
+  text: `Hello,\n\nA ${label.toLowerCase()} post for ${m.name} is scheduled for ${date} (IST).\n\nPreview: ${imageUrl}\nReview and customize: ${link}`,
+  html,
+})
 }
 
 export async function runAutoPosts(origin: string) {
