@@ -470,7 +470,6 @@ function ProfessionalSchedulePicker({
                 <Check className="h-4 w-4" />
                 Apply Schedule
               </button>
-
             </div>
           </div>
         </div>

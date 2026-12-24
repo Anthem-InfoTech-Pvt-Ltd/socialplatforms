@@ -23,14 +23,20 @@ export async function GET(request: Request) {
     }
     const user = await currentUser()
     if (!user) return fail('Unauthorized', 401)
-    const { data, error } = await admin().from('posts')
-      .select('id, content, media_urls, scheduled_at, auto_meta')
-      .eq('user_id', user.id).eq('status', 'scheduled').is('claimed_at', null).is('deleted_at', null)
-      .not('auto_key', 'is', null).order('scheduled_at')
+    const db = admin()
+    const [posts, accounts] = await Promise.all([
+      db.from('posts')
+        .select('id, content, media_urls, scheduled_at, platforms, account_ids, platform_overrides, auto_meta')
+        .eq('user_id', user.id).eq('status', 'scheduled').is('claimed_at', null).is('deleted_at', null)
+        .order('scheduled_at'),
+      db.from('social_accounts').select('id, platform, account_name')
+        .eq('user_id', user.id).eq('is_connected', true).order('platform'),
+    ])
+    const error = posts.error || accounts.error
     if (error) return fail(error.message, 500)
-    return Response.json({ success: true, posts: data })
+    return Response.json({ success: true, posts: posts.data, accounts: accounts.data })
   } catch (err) {
-    console.error('Auto posts failed:', err)
+    console.error('Scheduled posts failed:', err)
     return fail(err instanceof Error ? err.message : 'Failed', 500)
   }
 }
@@ -38,27 +44,48 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await currentUser()
   if (!user) return fail('Unauthorized', 401)
-  const { id, action, content, scheduledAt, templateId, instructions } = await request.json()
+  const { id, action, content, scheduledAt, templateId, instructions, imageUrl, accountIds, platformOverrides } =
+    await request.json()
   const db = admin()
   const { data: post } = await db.from('posts').select('*')
-    .eq('id', id).eq('user_id', user.id).eq('status', 'scheduled').is('claimed_at', null).single()
-  if (!post?.auto_meta) return fail('Post not found or already publishing', 404)
-  const m = post.auto_meta as Meta
+    .eq('id', id).eq('user_id', user.id).eq('status', 'scheduled').is('claimed_at', null).is('deleted_at', null).single()
+  if (!post) return fail('Post not found or already publishing', 404)
+  const m = post.auto_meta as Meta | null
 
   try {
     let change: Record<string, unknown>
     if (action === 'save') {
       const when = new Date(scheduledAt)
       if (!String(content).trim() || !(when.getTime() > Date.now() + 60_000)) return fail('Add a caption and a future time')
-      change = { content, scheduled_at: when.toISOString() }
+      if (!Array.isArray(accountIds) || !accountIds.length) return fail('Select at least one account')
+      // Only this user's connected accounts; platforms come from them
+      const { data: accounts } = await db.from('social_accounts').select('id, platform')
+        .eq('user_id', user.id).eq('is_connected', true).in('id', accountIds)
+      if (!accounts?.length) return fail('Selected accounts are not connected')
+      const platforms = Array.from(new Set(accounts.map((a) => a.platform)))
+      change = {
+        content,
+        scheduled_at: when.toISOString(),
+        account_ids: accounts.map((a) => a.id),
+        platforms,
+        // Keep custom captions only for selected platforms
+        platform_overrides: Object.fromEntries(
+          Object.entries(platformOverrides ?? post.platform_overrides ?? {}).filter(([p]) => platforms.includes(p))
+        ),
+      }
+    } else if (action === 'upload') {
+      if (!/^https:\/\//.test(String(imageUrl))) return fail('Invalid image')
+      change = { media_urls: [imageUrl, ...(post.media_urls ?? []).slice(1)] }
     } else if (action === 'cancel') {
-      change = { status: 'draft', deleted_at: new Date().toISOString() } // auto_key stays, so it is not recreated
+      // Auto post is hidden (auto_key stays, so it is not recreated). Manual post goes back to drafts.
+      change = m ? { status: 'draft', deleted_at: new Date().toISOString() } : { status: 'draft' }
+    } else if (!m) {
+      return fail('This action is only for employee posts')
     } else if (action === 'caption') {
       change = { content: await makeCaption(m) }
     } else if (action === 'image') {
       change = { media_urls: [await uploadImage(user.id, await makeImage(m, String(instructions || '').slice(0, 300)))] }
     } else if (action === 'template') {
-      // Reuse the existing template renderer with this user's session
       const o = OCCASIONS[m.occasion]
       const res = await fetch(new URL('/api/employee-posts/image', request.url), {
         method: 'POST',
@@ -78,7 +105,7 @@ export async function POST(request: Request) {
     if (error || !saved?.length) return fail(error?.message || 'Post is already publishing', 409)
     return Response.json({ success: true })
   } catch (err) {
-    console.error('Auto post update failed:', err)
+    console.error('Scheduled post update failed:', err)
     return fail(err instanceof Error ? err.message : 'Failed', 500)
   }
 }
