@@ -77,8 +77,7 @@ export async function POST(request: Request) {
       if (!/^https:\/\//.test(String(imageUrl))) return fail('Invalid image')
       change = { media_urls: [imageUrl, ...(post.media_urls ?? []).slice(1)] }
     } else if (action === 'cancel') {
-      // Auto post is hidden (auto_key stays, so it is not recreated). Manual post goes back to drafts.
-      change = m ? { status: 'draft', deleted_at: new Date().toISOString() } : { status: 'draft' }
+      change = { status: 'draft', deleted_at: new Date().toISOString() }
     } else if (!m) {
       return fail('This action is only for employee posts')
     } else if (action === 'caption') {
