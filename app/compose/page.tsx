@@ -148,11 +148,26 @@ function ProfessionalSchedulePicker({
     new Date(initialDate.getFullYear(), initialDate.getMonth(), 1)
   );
 
+  // Stored as 24-hour "HH:mm"; shown to the user as AM/PM
   const [selectedTime, setSelectedTime] = useState(
     value
       ? `${String(initialDate.getHours()).padStart(2, "0")}:${String(initialDate.getMinutes()).padStart(2, "0")}`
       : "10:00"
   );
+
+  const [hour24, minute] = selectedTime.split(":").map(Number);
+  const period = hour24 >= 12 ? "PM" : "AM";
+  const hour12 = hour24 % 12 || 12;
+
+  const updateTime = (h12: number, m: number, p: string) => {
+    const h = (h12 % 12) + (p === "PM" ? 12 : 0);
+    setSelectedTime(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
+  };
+
+  const timeLabel = `${String(hour12).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${period}`;
+
+  const selectClass =
+    "min-w-0 flex-1 cursor-pointer rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground outline-none focus:border-primary";
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -279,11 +294,7 @@ function ProfessionalSchedulePicker({
                     type="button"
                     onClick={() =>
                       setViewDate(
-                        new Date(
-                          viewDate.getFullYear(),
-                          viewDate.getMonth() - 1,
-                          1
-                        )
+                        new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1)
                       )
                     }
                     className="rounded-md border border-border p-1.5 hover:bg-muted"
@@ -295,11 +306,7 @@ function ProfessionalSchedulePicker({
                     type="button"
                     onClick={() =>
                       setViewDate(
-                        new Date(
-                          viewDate.getFullYear(),
-                          viewDate.getMonth() + 1,
-                          1
-                        )
+                        new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 1)
                       )
                     }
                     className="rounded-md border border-border p-1.5 hover:bg-muted"
@@ -353,10 +360,7 @@ function ProfessionalSchedulePicker({
                             ? "border border-primary text-primary"
                             : "text-foreground hover:bg-muted"
                         }
-                        ${disabled
-                          ? "cursor-not-allowed opacity-30"
-                          : ""
-                        }
+                        ${disabled ? "cursor-not-allowed opacity-30" : ""}
                       `}
                     >
                       {i + 1}
@@ -396,14 +400,40 @@ function ProfessionalSchedulePicker({
                 Choose your publishing time
               </p>
 
-              <div className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-background p-3">
-                <Clock className="h-4 w-4 text-primary" />
-                <input
-                  type="time"
-                  value={selectedTime}
-                  onChange={(e) => setSelectedTime(e.target.value)}
-                  className="w-full bg-transparent text-sm text-foreground outline-none"
-                />
+              <div className="mb-4 flex items-center gap-1.5">
+                <select
+                  aria-label="Hour"
+                  value={hour12}
+                  onChange={(e) => updateTime(Number(e.target.value), minute, period)}
+                  className={selectClass}
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => (
+                    <option key={h} value={h}>{String(h).padStart(2, "0")}</option>
+                  ))}
+                </select>
+
+                <span className="text-sm text-muted-foreground">:</span>
+
+                <select
+                  aria-label="Minute"
+                  value={minute}
+                  onChange={(e) => updateTime(hour12, Number(e.target.value), period)}
+                  className={selectClass}
+                >
+                  {Array.from({ length: 60 }, (_, m) => (
+                    <option key={m} value={m}>{String(m).padStart(2, "0")}</option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="AM or PM"
+                  value={period}
+                  onChange={(e) => updateTime(hour12, minute, e.target.value)}
+                  className={selectClass}
+                >
+                  <option value="AM">AM</option>
+                  <option value="PM">PM</option>
+                </select>
               </div>
 
               <div className="rounded-lg border border-border bg-background p-3">
@@ -421,7 +451,7 @@ function ProfessionalSchedulePicker({
                 </p>
 
                 <p className="mt-1 text-sm text-primary">
-                  {selectedTime}
+                  {timeLabel}
                 </p>
               </div>
 
@@ -448,7 +478,6 @@ function ProfessionalSchedulePicker({
     </div>
   );
 }
-
 
 export default function ComposePage() {
   const router = useRouter();
@@ -1715,7 +1744,6 @@ export default function ComposePage() {
                   )
                 )}
 
-
                 {/* Schedule row */}
                 <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/10 px-3 py-2.5">
 
@@ -1749,7 +1777,6 @@ export default function ComposePage() {
                     />
                   )}
                 </div>
-
 
                 {/* [NEW] Schedule row */}
                 {/* <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/10 px-3 py-2.5">
