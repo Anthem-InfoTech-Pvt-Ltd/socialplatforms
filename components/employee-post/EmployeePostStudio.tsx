@@ -21,6 +21,7 @@ import {
 import { saveEmployeePost } from '@/lib/employee-post/handoff'
 import { useImagePreview } from './useImagePreview'
 import { fileToSquareJpegDataUri, pngToJpegBlob } from './image-utils'
+import { ScheduledAutoPosts } from './ScheduledAutoPosts'
 
 interface EmployeeItem {
   id: string
@@ -596,6 +597,8 @@ export function EmployeePostStudio() {
           {allOpen ? <><ChevronUp className="h-3.5 w-3.5" /> Collapse all</> : <><ChevronDown className="h-3.5 w-3.5" /> Expand all</>}
         </button>
       </div>
+
+      <ScheduledAutoPosts />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
         {/* ===== Controls ===== */}

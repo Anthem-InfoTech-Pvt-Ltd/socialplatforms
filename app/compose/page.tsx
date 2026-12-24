@@ -7,7 +7,6 @@ import { useAccounts } from '@/store/AccountsContext';
 import { usePosts } from '@/store/PostsContext';
 import { Button } from '@/components/ui/button';
 import { RichTextEditor } from '@/components/features/RichTextEditor';
-import { LocationPicker } from '@/components/features/LocationPicker';
 import { uploadPostImage } from '@/lib/supabase/storage';
 import { LinkedinIcon, InstagramIcon, FacebookIcon } from '@/components/features/SocialIcons';
 import { GoogleBusinessIcon } from '@/components/features/GoogleBusinessIcon';
@@ -19,17 +18,14 @@ import {
   type PlatformOverrideValue,
 } from '@/components/features/PlatformOverrideEditor';
 import {
-  StickyNote,
   CheckCircle2,
   AlertCircle,
   AlertTriangle,
   Send,
-  FileText,
   Users2,
   Sparkles,
   Loader2,
   AtSign,
-  MapPin,
   MessageCircleMore,
   Eye,
   ChevronDown,
@@ -45,15 +41,19 @@ import {
   ArrowUpRight,
   Bot,
   Check,
-  Clock, // [NEW]
+  Clock,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  X,
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { BlueskyIcon } from '@/components/features/BlueskyIcon';
 import { HashnodeIcon } from '@/components/features/HashnodeIcon';
 import { extractHashnodeTags, splitHashnodeTitleAndBody } from '@/lib/social/hashnode';
 import type { ComponentType } from 'react';
-import Link from 'next/link'
 import { consumeEmployeePost } from '@/lib/employee-post/handoff';
+import { ScheduledAutoPosts } from '@/components/employee-post/ScheduledAutoPosts';
 
 type PlatformIcon = ComponentType<{ className?: string }>;
 
@@ -126,6 +126,329 @@ const toLocalInput = (d: Date) => {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
+
+
+type SchedulePickerProps = {
+  value: string;
+  onChange: (value: string) => void;
+};
+
+function ProfessionalSchedulePicker({
+  value,
+  onChange,
+}: SchedulePickerProps) {
+  const [open, setOpen] = useState(false);
+
+  const initialDate = value ? new Date(value) : new Date();
+  const [selectedDate, setSelectedDate] = useState(
+    new Date(initialDate.getFullYear(), initialDate.getMonth(), initialDate.getDate())
+  );
+
+  const [viewDate, setViewDate] = useState(
+    new Date(initialDate.getFullYear(), initialDate.getMonth(), 1)
+  );
+
+  const [selectedTime, setSelectedTime] = useState(
+    value
+      ? `${String(initialDate.getHours()).padStart(2, "0")}:${String(initialDate.getMinutes()).padStart(2, "0")}`
+      : "10:00"
+  );
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  const firstDay = new Date(
+    viewDate.getFullYear(),
+    viewDate.getMonth(),
+    1
+  ).getDay();
+
+  const daysInMonth = new Date(
+    viewDate.getFullYear(),
+    viewDate.getMonth() + 1,
+    0
+  ).getDate();
+
+  const isSameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+
+  const isPastDate = (date: Date) => date < today;
+
+  const isPastDateTime = (date: Date, time: string) => {
+    const [hours, minutes] = time.split(":").map(Number);
+    const selected = new Date(date);
+    selected.setHours(hours, minutes, 0, 0);
+    return selected.getTime() <= Date.now();
+  };
+
+  const selectQuickDate = (offset: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+
+    setSelectedDate(date);
+    setViewDate(new Date(date.getFullYear(), date.getMonth(), 1));
+  };
+
+  const handleApply = () => {
+    if (isPastDateTime(selectedDate, selectedTime)) return;
+
+    const [hours, minutes] = selectedTime.split(":").map(Number);
+
+    const finalDate = new Date(selectedDate);
+    finalDate.setHours(hours, minutes, 0, 0);
+
+    const formatted =
+      `${finalDate.getFullYear()}-${String(finalDate.getMonth() + 1).padStart(2, "0")}-${String(finalDate.getDate()).padStart(2, "0")}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+
+    onChange(formatted);
+    setOpen(false);
+  };
+
+  const displayDate = value
+    ? new Date(value).toLocaleString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+    : "Select date and time";
+
+  const selectedDateInvalid = isPastDateTime(selectedDate, selectedTime);
+
+  return (
+    <div className="relative w-full sm:w-auto">
+
+      {/* Trigger */}
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-sm transition hover:border-primary sm:min-w-[260px]"
+      >
+        <span className="flex items-center gap-2 text-foreground">
+          <CalendarDays className="h-4 w-4 text-primary" />
+          {displayDate}
+        </span>
+        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+      </button>
+
+      {/* Calendar Popup */}
+      {open && (
+        <div className="absolute left-0 top-full z-50 mt-2 w-[min(100vw-2rem,560px)] overflow-hidden rounded-xl border border-border bg-background shadow-2xl sm:w-[560px]">
+
+          <div className="grid grid-cols-1 sm:grid-cols-[1.35fr_0.9fr]">
+
+            {/* Calendar Section */}
+            <div className="p-4">
+
+              <div className="mb-5 flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-semibold text-foreground">
+                    Schedule post
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Select your publishing date
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="rounded-md p-1.5 text-muted-foreground hover:bg-muted"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Month Navigation */}
+              <div className="mb-4 flex items-center justify-between">
+                <h4 className="text-sm font-semibold text-foreground">
+                  {viewDate.toLocaleDateString("en-US", {
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </h4>
+
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewDate(
+                        new Date(
+                          viewDate.getFullYear(),
+                          viewDate.getMonth() - 1,
+                          1
+                        )
+                      )
+                    }
+                    className="rounded-md border border-border p-1.5 hover:bg-muted"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setViewDate(
+                        new Date(
+                          viewDate.getFullYear(),
+                          viewDate.getMonth() + 1,
+                          1
+                        )
+                      )
+                    }
+                    className="rounded-md border border-border p-1.5 hover:bg-muted"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Week Days */}
+              <div className="grid grid-cols-7 mb-2">
+                {days.map((day) => (
+                  <div
+                    key={day}
+                    className="py-2 text-center text-xs font-medium text-muted-foreground"
+                  >
+                    {day}
+                  </div>
+                ))}
+              </div>
+
+              {/* Dates */}
+              <div className="grid grid-cols-7 gap-y-1">
+                {Array.from({ length: firstDay }).map((_, i) => (
+                  <div key={`empty-${i}`} />
+                ))}
+
+                {Array.from({ length: daysInMonth }, (_, i) => {
+                  const date = new Date(
+                    viewDate.getFullYear(),
+                    viewDate.getMonth(),
+                    i + 1
+                  );
+
+                  const selected = isSameDay(date, selectedDate);
+                  const disabled = isPastDate(date);
+                  const isToday = isSameDay(date, today);
+
+                  return (
+                    <button
+                      type="button"
+                      key={i}
+                      disabled={disabled}
+                      onClick={() => setSelectedDate(date)}
+                      className={`
+                        mx-auto flex h-9 w-9 items-center justify-center
+                        rounded-lg text-sm transition
+                        ${selected
+                          ? "bg-primary text-primary-foreground font-semibold shadow-sm"
+                          : isToday
+                            ? "border border-primary text-primary"
+                            : "text-foreground hover:bg-muted"
+                        }
+                        ${disabled
+                          ? "cursor-not-allowed opacity-30"
+                          : ""
+                        }
+                      `}
+                    >
+                      {i + 1}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Quick Dates */}
+              <div className="mt-5 flex gap-2 border-t border-border pt-4">
+                <button
+                  type="button"
+                  onClick={() => selectQuickDate(0)}
+                  className="rounded-md border border-border px-3 py-1.5 text-xs hover:border-primary hover:text-primary"
+                >
+                  Today
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => selectQuickDate(1)}
+                  className="rounded-md border border-border px-3 py-1.5 text-xs hover:border-primary hover:text-primary"
+                >
+                  Tomorrow
+                </button>
+              </div>
+            </div>
+
+            {/* Time Section */}
+            <div className="border-t border-border bg-muted/20 p-4 sm:border-l sm:border-t-0">
+
+              <h4 className="mb-1 text-sm font-semibold text-foreground">
+                Select time
+              </h4>
+
+              <p className="mb-5 text-xs text-muted-foreground">
+                Choose your publishing time
+              </p>
+
+              <div className="mb-4 flex items-center gap-2 rounded-lg border border-border bg-background p-3">
+                <Clock className="h-4 w-4 text-primary" />
+                <input
+                  type="time"
+                  value={selectedTime}
+                  onChange={(e) => setSelectedTime(e.target.value)}
+                  className="w-full bg-transparent text-sm text-foreground outline-none"
+                />
+              </div>
+
+              <div className="rounded-lg border border-border bg-background p-3">
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Selected schedule
+                </p>
+
+                <p className="text-sm font-semibold text-foreground">
+                  {selectedDate.toLocaleDateString("en-IN", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </p>
+
+                <p className="mt-1 text-sm text-primary">
+                  {selectedTime}
+                </p>
+              </div>
+
+              {selectedDateInvalid && (
+                <p className="mt-3 text-xs text-destructive">
+                  Please select a future date and time.
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={handleApply}
+                disabled={selectedDateInvalid}
+                className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Check className="h-4 w-4" />
+                Apply Schedule
+              </button>
+
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 export default function ComposePage() {
   const router = useRouter();
@@ -1047,6 +1370,8 @@ export default function ComposePage() {
             </div>
           </div>
 
+          <ScheduledAutoPosts />
+
           {/* Alerts */}
           {(error || success) && (
             <div className="mb-4">
@@ -1303,7 +1628,7 @@ export default function ComposePage() {
                     className="w-full text-sm px-3.5 py-2.5 border border-amber-300 bg-amber-50 rounded-lg outline-none focus:border-amber-500 placeholder:text-amber-700/40 resize-none"
                   />
                 )}
-
+                {/* 
                 <div className="flex justify-end">
                   <Link
                     href={`/employee-post${selectedPlatforms.length ? `?platforms=${selectedPlatforms.join(',')}` : ''}`}
@@ -1312,7 +1637,7 @@ export default function ComposePage() {
                     <Users2 className="w-3.5 h-3.5" />
                     Employee post
                   </Link>
-                </div>
+                </div> */}
 
                 {/* [CHANGED] key remounts the editor when a draft is loaded / form is cleared */}
                 <RichTextEditor
@@ -1390,8 +1715,44 @@ export default function ComposePage() {
                   )
                 )}
 
-                {/* [NEW] Schedule row */}
+
+                {/* Schedule row */}
                 <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/10 px-3 py-2.5">
+
+                  <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={scheduleEnabled}
+                      onChange={(e) => {
+                        setScheduleEnabled(e.target.checked);
+
+                        if (e.target.checked && !scheduledAt) {
+                          const future = new Date(Date.now() + 60 * 60 * 1000);
+
+                          const localValue =
+                            `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, "0")}-${String(future.getDate()).padStart(2, "0")}T${String(future.getHours()).padStart(2, "0")}:${String(future.getMinutes()).padStart(2, "0")}`;
+
+                          setScheduledAt(localValue);
+                        }
+                      }}
+                      className="h-4 w-4 accent-[hsl(var(--primary))]"
+                    />
+
+                    <Clock className="h-4 w-4 text-primary/70" />
+                    Schedule for later
+                  </label>
+
+                  {scheduleEnabled && (
+                    <ProfessionalSchedulePicker
+                      value={scheduledAt}
+                      onChange={setScheduledAt}
+                    />
+                  )}
+                </div>
+
+
+                {/* [NEW] Schedule row */}
+                {/* <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/10 px-3 py-2.5">
                   <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer select-none">
                     <input
                       type="checkbox"
@@ -1416,7 +1777,7 @@ export default function ComposePage() {
                       className="text-sm px-2.5 py-1.5 rounded-md border border-border bg-background text-foreground outline-none focus:border-primary"
                     />
                   )}
-                </div>
+                </div> */}
 
                 {/* Actions */}
                 <div className="flex gap-3 pt-1">
