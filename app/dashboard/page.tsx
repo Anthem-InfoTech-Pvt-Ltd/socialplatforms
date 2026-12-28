@@ -274,7 +274,7 @@ export default function DashboardPage() {
                               </span>
                             )}
                           </div>
-                          <PostContent content={post.content} className="text-foreground text-sm mb-2 line-clamp-2" />
+                         <PostContent content={post.content} className="text-foreground text-sm mb-2" clampLines={2} />
                           <div className="flex flex-wrap gap-1.5">
                             {post.platforms.map((platform) => {
                               const meta = platformMeta[platform];
