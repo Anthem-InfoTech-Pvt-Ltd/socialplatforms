@@ -89,7 +89,7 @@ export async function GET(request: Request) {
 
       const text = await res.text()
       let data: any = {}
-      try { data = JSON.parse(text) } catch {}
+      try { data = JSON.parse(text) } catch { }
 
       // Publish route ran and already saved status/error itself — don't overwrite it
       if (Array.isArray(data.results)) {
@@ -97,7 +97,8 @@ export async function GET(request: Request) {
         continue
       }
 
-      throw new Error(data.error || `Publish failed (${res.status}): ${text.slice(0, 120)}`)
+      const detail = typeof data.error === 'string' ? data.error : text.slice(0, 300)
+      throw new Error(`Publish failed (${res.status}): ${detail}`)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       await supabase.from('posts').update({ status: 'failed', error: message }).eq('id', post.id)
