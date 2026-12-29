@@ -6,6 +6,8 @@ import sql from 'mssql'
 import nodemailer from 'nodemailer'
 import { createClient } from '@supabase/supabase-js'
 import { COMPANY, OCCASIONS, buildCaptionContext, type OccasionId } from '@/lib/employee-post/config'
+import { createElement as h } from 'react'
+import { ImageResponse } from 'next/og'
 
 // Google Chat "Anthem Space"
 const ACCOUNT_ID = process.env.AUTO_ACCOUNT_ID || '6d36f26b-8192-4980-b95f-e26714ebfb2e'
@@ -101,40 +103,97 @@ export async function upcoming() {
   return events.sort((a, b) => a.when.getTime() - b.when.getTime())
 }
 
-// Cloudflare Workers AI (free tier). Reference image must be smaller than 512px.
-export async function makeImage(m: Meta, extra = '') {
-  const sharp = createRequire(path.join(process.cwd(), 'node_modules', 'next', 'package.json'))('sharp')
-  const res = await fetch(m.photoUrl, { signal: AbortSignal.timeout(10_000) })
-  if (!res.ok) throw new Error(`No employee photo (${res.status})`) // never let AI invent a face
-  const photo: Buffer = await sharp(Buffer.from(await res.arrayBuffer()))
-    .rotate().resize(500, 500, { fit: 'inside' }).png().toBuffer()
+const GREETINGS: Partial<Record<OccasionId, string[]>> = {
+  birthday: ['Happy', 'Birthday'],
+  anniversary: ['Happy Work', 'Anniversary'],
+  marriage: ['Happy Marriage', 'Anniversary'],
+  welcome: ['Welcome', 'to the Team'],
+}
 
-  const label = OCCASIONS[m.occasion].label
-  const years = m.years > 0 && m.occasion !== 'birthday' ? ` Mention ${m.years} year(s).` : ''
+const font = async (name: string, pkg: string, weight: 400 | 700) => {
+  const res = await fetch(`https://cdn.jsdelivr.net/fontsource/fonts/${pkg}/latin-${weight}-normal.woff`)
+  if (!res.ok) throw new Error(`Font ${name} failed`)
+  return { name, weight, style: 'normal' as const, data: await res.arrayBuffer() }
+}
 
+// Greeting, naam aur years code se (transparent layer)
+async function textLayer(m: Meta) {
+  const lines = GREETINGS[m.occasion] ?? ['Congratulations']
+  const size = Math.min(112, Math.floor(480 / (Math.max(...lines.map((l) => l.length)) * 0.46)))
+  const years = m.years > 0 && m.occasion !== 'birthday' ? `${m.years} Year${m.years > 1 ? 's' : ''}` : ''
+  const box = (style: object, ...children: any[]) => h('div', { style: { display: 'flex', ...style } }, ...children)
+
+  const element = box(
+    { width: '100%', height: '100%', backgroundImage: 'linear-gradient(90deg, rgba(214,238,255,0.96) 0%, rgba(214,238,255,0.75) 40%, rgba(214,238,255,0) 62%)' },
+    box(
+      { flexDirection: 'column', justifyContent: 'center', width: 540, height: '100%', paddingLeft: 60, color: '#0B2E6F', fontFamily: 'Inter' },
+      ...lines.map((l) => box({ fontFamily: 'Dancing Script', fontWeight: 700, fontSize: size, lineHeight: 1.1 }, l)),
+      box({ width: 180, height: 7, borderRadius: 7, background: '#F5B61E', marginTop: 20, marginBottom: 28 }),
+      box({ fontWeight: 700, fontSize: Math.min(52, Math.floor(470 / (m.name.length * 0.62))) }, m.name),
+      years ? box({ fontWeight: 700, fontSize: 34, color: '#1D63D8', marginTop: 10 }, years) : null,
+      box({ fontSize: 24, marginTop: 36 }, `Team ${COMPANY}`)
+    )
+  )
+
+  const fonts = await Promise.all([
+    font('Inter', 'inter@5.0.8', 400),
+    font('Inter', 'inter@5.0.8', 700),
+    font('Dancing Script', 'dancing-script@5', 700),
+  ])
+  return Buffer.from(await new ImageResponse(element, { width: 1080, height: 1080, fonts }).arrayBuffer())
+}
+
+async function aiImage(photo: Buffer, extra: string, sharp: any): Promise<Buffer> {
+  const small: Buffer = await sharp(photo).resize(500, 500, { fit: 'inside' }).png().toBuffer()
   const form = new FormData()
   form.append(
     'prompt',
-    `Create a professional ${label}-wishing image for "${m.name}".${years} Use a light and clear background. This message comes from our company ${COMPANY}. Use the person in image 0 and keep the face unchanged. Spell the name exactly. Keep the top-left area completely empty and do not draw any logo. ${extra}`
+    `Professional corporate portrait of the person in image 0, face, hair and clothes unchanged, natural skin tones, sharp detail, soft studio lighting, not overexposed. Person placed on the right half, waist up. Elegant sky blue background with soft bokeh, balloons and confetti. Left half is clean empty sky blue space. No text, no letters, no logo. ${extra}`
   )
   form.append('width', '1024')
   form.append('height', '1024')
-  form.append('input_image_0', new Blob([new Uint8Array(photo)], { type: 'image/png' }), 'employee.png')
+  form.append('input_image_0', new Blob([new Uint8Array(small)], { type: 'image/png' }), 'employee.png')
 
-  const ai = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`,
-    { method: 'POST', headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}` }, body: form }
-  )
+  const model = '@cf/black-forest-labs/flux-2-klein-4b'
+  const ai = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/run/${model}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}` },
+    body: form,
+  })
   const data = await ai.json()
   if (!ai.ok || !data.result?.image) throw new Error(data.errors?.[0]?.message || 'Cloudflare image generation failed')
+  return Buffer.from(data.result.image, 'base64')
+}
 
-  // The real logo is pasted on top, so the AI can't distort it
+export async function makeImage(m: Meta, extra = ''): Promise<Buffer> {
+  const sharp = createRequire(path.join(process.cwd(), 'node_modules', 'next', 'package.json'))('sharp')
+  const res = await fetch(m.photoUrl, { signal: AbortSignal.timeout(10_000) })
+  if (!res.ok) throw new Error(`No employee photo (${res.status})`)
+  const photo: Buffer = await sharp(Buffer.from(await res.arrayBuffer())).rotate().png().toBuffer()
+
+  const text = await textLayer(m)
   const logo = await sharp(await readFile(path.join(process.cwd(), 'public', 'image', 'temp', 'logo', 'logo_2.png')))
-    .resize({ width: 280, height: 120, fit: 'inside' }).png().toBuffer()
-  return sharp(Buffer.from(data.result.image, 'base64'))
-    .composite([{ input: logo, top: 36, left: 36 }])
-    .jpeg({ quality: 92 })
-    .toBuffer() as Promise<Buffer>
+    .resize({ width: 150, height: 150, fit: 'inside' }).png().toBuffer()
+  const top = [{ input: logo, top: 40, left: 50 }]
+
+  try {
+    const ai = await aiImage(photo, extra, sharp)
+    return await sharp(ai).resize(1080, 1080).composite([{ input: text }, ...top]).jpeg({ quality: 94 }).toBuffer()
+  } catch (err) {
+    console.warn('AI failed, using original photo:', err instanceof Error ? err.message : err)
+  }
+
+  // Fallback (free): sky blue background + original photo
+  const mask = Buffer.from('<svg width="480" height="760"><rect width="480" height="760" rx="36"/></svg>')
+  const card = await sharp(photo)
+    .resize(480, 760, { fit: 'cover', position: 'attention' })
+    .composite([{ input: mask, blend: 'dest-in' }])
+    .png().toBuffer()
+
+  return sharp({ create: { width: 1080, height: 1080, channels: 3, background: '#D6EEFF' } })
+    .composite([{ input: text }, { input: card, top: 160, left: 560 }, ...top])
+    .jpeg({ quality: 94 })
+    .toBuffer()
 }
 
 export async function uploadImage(userId: string, data: Buffer, type = 'image/jpeg') {

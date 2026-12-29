@@ -321,15 +321,15 @@ export interface TemplateDef {
 
 // New template? Add one entry here. `occasions` controls where it is offered.
 export const TEMPLATE_LIST: TemplateDef[] = [
-  { id: 'classic', label: 'Classic', hint: 'Choose your own colours', bg: 'linear-gradient(160deg,#0F2A5C,#0E7490)', accent: '#5EEAD4', frame: 'round', occasions: 'all' },
+  // { id: 'classic', label: 'Classic', hint: 'Choose your own colours', bg: 'linear-gradient(160deg,#0F2A5C,#0E7490)', accent: '#5EEAD4', frame: 'round', occasions: 'all' },
   { id: 'corporate', label: 'Corporate Blue', hint: 'White with blue bar', bg: 'linear-gradient(135deg,#FFFFFF,#DCE6F2)', accent: '#1E6FBF', frame: 'circle', occasions: ['anniversary'], defaultLogo: 'logo_2' },
   // { id: 'sky', label: 'Confetti Sky', hint: 'Bright confetti banner', bg: 'linear-gradient(160deg,#D6ECFC,#8EC5F0)', accent: '#0B5CA8', frame: 'diamond', occasions: ['welcome', 'birthday', 'anniversary', 'farewell'] },
+  { id: 'bluesplit', label: 'Blue Split', hint: 'Photo right, bold title', bg: 'linear-gradient(160deg,#1F4E6B,#152A6E)', accent: '#FFFDF0', frame: 'round', occasions: 'all', defaultLogo: 'logo_1' },
   { id: 'ribbon', label: 'Orange Ribbon', hint: 'Photo card + navy band', bg: 'linear-gradient(160deg,#F2F7FF,#D9E7FF)', accent: '#FDA11D', frame: 'square', occasions: ['anniversary'] },
   { id: 'gold', label: 'Black & Gold', hint: 'Premium dark look', bg: '#0A0A0A', accent: '#E5C468', frame: 'circle', occasions: ['birthday'] },
   { id: 'cream', label: 'Cream Balloons', hint: 'Warm, best in Portrait', bg: 'linear-gradient(160deg,#FCF4EA,#EBD7C0)', accent: '#4A2B20', frame: 'circle', occasions: ['birthday'] },
   { id: 'navy', label: 'Navy Celebration', hint: 'Deep blue, balloons & gold', bg: 'linear-gradient(160deg,#0A1840,#1B3A8A)', accent: '#E5C468', frame: 'circle', occasions: ['birthday', 'marriage'] },
   { id: 'ember', label: 'Midnight Orange', hint: 'Dark navy, orange ring & dots', bg: '#030B2F', accent: '#E2530F', frame: 'circle', occasions: 'all' },
-  { id: 'bluesplit', label: 'Blue Split', hint: 'Photo right, bold title', bg: 'linear-gradient(160deg,#1F4E6B,#152A6E)', accent: '#FFFDF0', frame: 'round', occasions: 'all', defaultLogo: 'logo_1' },
   { id: 'blueframe', label: 'Blue Wave', hint: 'Curved header, round photo', bg: 'linear-gradient(180deg,#1D5FAE 55%,#FFFFFF 55%)', accent: '#9DD1FF', frame: 'circle', occasions: ['welcome', 'promotion', 'achievement', 'farewell'], defaultLogo: 'logo_2' },
   { id: 'bluecard', label: 'Blue Card', hint: 'Card with round photo', bg: '#0B3A75', accent: '#5EB3F6', frame: 'circle', occasions: ['welcome', 'promotion', 'achievement', 'farewell'], defaultLogo: 'logo_1' },
   { id: 'lantern', label: 'Lantern Night', hint: 'Warm lights, centered', bg: 'linear-gradient(160deg,#0A1238,#182660)', accent: '#E5C468', frame: 'circle', occasions: ['birthday', 'marriage'] },
@@ -337,7 +337,7 @@ export const TEMPLATE_LIST: TemplateDef[] = [
 ]
 
 // Fixed defaults. They never follow the occasion; they change only when the user picks something.
-export const DEFAULT_TEMPLATE: TemplateId = 'classic'
+export const DEFAULT_TEMPLATE: TemplateId = 'bluesplit'
 export const DEFAULT_LAYOUT: LayoutId = 'centered'
 export const DEFAULT_DECOR: DecorId = 'rings'
 export const DEFAULT_BG_ID: string = BG_THEME_LIST[0].id

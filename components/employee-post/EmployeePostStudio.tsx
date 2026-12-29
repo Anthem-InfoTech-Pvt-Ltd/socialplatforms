@@ -746,7 +746,7 @@ export function EmployeePostStudio() {
             onToggle={() => toggleStep(4)}
             action={styleChanged && isClassic ? <ResetLink onClick={resetStyle}>Reset</ResetLink> : undefined}
           >
-            {isClassic ? (
+            {/* {isClassic ? (
               <>
                 <div>
                   <SubLabel>Layout (how the content is arranged)</SubLabel>
@@ -827,7 +827,7 @@ export function EmployeePostStudio() {
               <p className="rounded-lg bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
                 This template has its own colours and layout. Choose <b>Classic</b> to customise them.
               </p>
-            )}
+            )} */}
 
             {/* Logo: available for every template */}
             <div className="rounded-xl border border-border bg-background p-3">

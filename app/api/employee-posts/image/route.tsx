@@ -8,7 +8,7 @@ import sql from 'mssql'
 import {
   BG_THEMES, COMPANY, CONTACT_EMAIL, DECOR_LIST, FORMATS, LAYOUT_LIST, OCCASIONS, OCCASION_SCRIPT,
   SITE_LABEL, TEMPLATE_LIST, LOGO_OPTIONS,
-  DEFAULT_BG_ID, DEFAULT_DECOR, DEFAULT_LAYOUT,
+  DEFAULT_BG_ID, DEFAULT_DECOR, DEFAULT_LAYOUT, DEFAULT_TEMPLATE,
   customPalette, defaultLogoFor, isHex,
   type DecorId, type FormatId, type LayoutId, type LogoId, type OccasionId, type Palette, type TemplateId,
 } from '@/lib/employee-post/config'
@@ -339,7 +339,8 @@ export async function POST(request: Request) {
   if (!name) return Response.json({ success: false, error: 'Employee name is required' }, { status: 400 })
 
   const format = FORMATS[pick<FormatId>(body.format, ['square', 'portrait'], 'square')]
-  const templateId = pick<TemplateId>(body.template, TEMPLATE_LIST.map((t) => t.id), 'classic')
+   // const templateId = pick<TemplateId>(body.template, TEMPLATE_LIST.map((t) => t.id), 'classic')
+  const templateId = pick<TemplateId>(body.template, TEMPLATE_LIST.map((t) => t.id), DEFAULT_TEMPLATE)
   // Layout / decor / background never follow the occasion; they use fixed defaults.
   const layout = pick<LayoutId>(body.layout, LAYOUT_LIST.map((l) => l.id), DEFAULT_LAYOUT)
   const decor = pick<DecorId>(body.decor, DECOR_LIST.map((d) => d.id), DEFAULT_DECOR)
