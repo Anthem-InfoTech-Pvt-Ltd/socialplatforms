@@ -43,6 +43,18 @@ function htmlToPlainText(html: string): string {
     .trim()
 }
 
+// Google Chat card ke liye URLs ko clickable banata hai
+function toChatHtml(text: string): string {
+  return text
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\b(https?:\/\/|www\.)[^\s()\[\]]*[^\s()\[\].,;:!?'"]/gi, (url) => {
+      const href = url.toLowerCase().startsWith('www.') ? `https://${url}` : url
+      return `<a href="${href}">${url}</a>`
+    })
+    .replace(/\n/g, '<br>')
+}
+
 // Extract image URLs from HTML — handles both single and double quoted src attrs
 function extractImageUrls(html: string): string[] {
   const matches = html.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)
@@ -710,7 +722,7 @@ export async function POST(request: Request) {
                   sections: [
                     {
                       widgets: [
-                        { textParagraph: { text: plainText.replace(/\n/g, '<br>') } },
+                        { textParagraph: { text: toChatHtml(plainText) } },
                         { image: { imageUrl: imageUrls[0] } },
                       ],
                     },
