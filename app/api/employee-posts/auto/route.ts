@@ -12,10 +12,11 @@ const currentUser = async () => (await (await createServerSupabaseClient()).auth
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
-  const secret = process.env.CRON_SECRET || process.env.OTP_SECRET
   try {
     // Cron: generate and schedule. ?dry=1 only shows what would be generated.
-    if (secret && request.headers.get('authorization') === `Bearer ${secret}`) {
+    const auth = request.headers.get('authorization')
+    const isCron = [process.env.CRON_SECRET, process.env.OTP_SECRET].some((t) => t && auth === `Bearer ${t}`)
+    if (isCron) {
       if (url.searchParams.has('dry')) {
         const events = (await upcoming()).map((e) => ({ key: e.key, name: e.name, when: e.when }))
         return Response.json({ success: true, events })
