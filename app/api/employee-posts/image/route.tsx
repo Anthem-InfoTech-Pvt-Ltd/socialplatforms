@@ -304,6 +304,45 @@ async function photoFromDataUri(dataUri: string): Promise<string | null> {
   return normalizePhoto(buf)
 }
 
+// Transparent cutout (sirf 'skycircle' template ke liye)
+async function cutoutForEmployee(employeeId: string): Promise<string | null> {
+  const key = `cut:${employeeId}`
+  const hit = cacheGet(key)
+  if (hit) return hit
+  try {
+    const source = await getEmployeePhotoUrl(employeeId)
+    if (!source?.includes('res.cloudinary.com') || !source.includes('/image/upload/')) return null
+    const url = source
+      .replace('/image/upload/', '/image/upload/e_background_removal/c_limit,w_1200,h_1500/f_png/')
+      .replace(/\.(webp|avif|jpe?g)(\?.*)?$/i, '.png')
+
+    // Pehli baar Cloudinary 423 deta hai jab tak processing poori na ho
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const res = await fetch(url, { signal: AbortSignal.timeout(15_000) })
+      if (res.status === 423) {
+        await new Promise((r) => setTimeout(r, 3000))
+        continue
+      }
+      if (!res.ok) {
+        console.warn('[cutout] failed:', res.status, res.headers.get('x-cld-error'))
+        return null
+      }
+      const sharp = getSharp()
+      const trimmed = await sharp(Buffer.from(await res.arrayBuffer())).trim().toBuffer()
+      const png = await sharp(trimmed)
+        .resize(700, 900, { fit: 'contain', position: 'bottom', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+        .png()
+        .toBuffer()
+      const uri = `data:image/png;base64,${png.toString('base64')}`
+      cacheSet(key, uri)
+      return uri
+    }
+  } catch (err) {
+    console.warn('[cutout] error:', err)
+  }
+  return null
+}
+
 /* ---------- Input helpers ---------- */
 
 // eslint-disable-next-line no-control-regex
@@ -321,7 +360,10 @@ function clampNum(v: unknown, min: number, max: number, fallback: number) {
 /* ---------- Handler ---------- */
 
 export async function POST(request: Request) {
-  if (!(await requireUser())) {
+  const secret = process.env.CRON_SECRET || process.env.OTP_SECRET
+  const isCron = !!secret && request.headers.get('authorization') === `Bearer ${secret}`
+
+  if (!isCron && !(await requireUser())) {
     return Response.json({ success: false, error: 'Unauthorized' }, { status: 401 })
   }
 
@@ -355,7 +397,15 @@ export async function POST(request: Request) {
   // Photo priority: uploaded photo > employee's profile image from the DB.
   let photo: string | null = null
   if (typeof body.photoDataUri === 'string' && body.photoDataUri) photo = await photoFromDataUri(body.photoDataUri)
-  if (!photo && body.employeeId) photo = await photoForEmployee(String(body.employeeId))
+   if (!photo && body.employeeId) {
+    const id = String(body.employeeId)
+        if (templateId === 'skycutout') photo = await cutoutForEmployee(id)
+    if (!photo) photo = await photoForEmployee(id)
+  }
+
+  if (isCron && !photo && !body.reference) {
+    return Response.json({ success: false, error: 'Employee photo not found' }, { status: 422 })
+  }
 
   // Every template uses the selected logo. The old logo files are only a fallback if the new one is missing.
   const logoId = pick<LogoId>(body.logoId, LOGO_OPTIONS, defaultLogoFor(templateId))
@@ -422,6 +472,7 @@ export async function POST(request: Request) {
     // Only load the fonts this card actually uses.
     const fontIds = new Set<string>(['inter'])
     if (templateId !== 'classic') fontIds.add('dancing')
+      if (templateId.startsWith('sky')) fontIds.add('playfair').add('greatvibes')
     for (const k of TEXT_KEYS) if (styles[k].font) fontIds.add(styles[k].font!)
     const fonts = await loadFonts([...fontIds])
 

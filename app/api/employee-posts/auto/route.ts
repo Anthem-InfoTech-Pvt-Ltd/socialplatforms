@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server'
-import { admin, makeCaption, makeImage, runAutoPosts, upcoming, uploadImage, type Meta } from '@/lib/auto-post'
-import { OCCASIONS, OCCASION_SCRIPT } from '@/lib/employee-post/config'
+import {
+  admin, makeCaption, makeImage, pickTemplate, runAutoPosts, upcoming, uploadImage, usedTemplates, type Meta,
+} from '@/lib/auto-post'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -82,22 +83,14 @@ export async function POST(request: Request) {
       return fail('This action is only for employee posts')
     } else if (action === 'caption') {
       change = { content: await makeCaption(m) }
-    } else if (action === 'image') {
-      change = { media_urls: [await uploadImage(user.id, await makeImage(m, String(instructions || '').slice(0, 300)))] }
-    } else if (action === 'template') {
-      const o = OCCASIONS[m.occasion]
-      const res = await fetch(new URL('/api/employee-posts/image', request.url), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', cookie: request.headers.get('cookie') || '' },
-        body: JSON.stringify({
-          occasionId: m.occasion, template: templateId, employeeId: m.employeeId, name: m.name,
-          designation: m.designation, headline: o.defaultHeadline, subline: o.defaultSubline,
-          script: OCCASION_SCRIPT[m.occasion], logoId: 'logo_2',
-          badge: o.needsBadge && m.years ? `${m.years} Year${m.years > 1 ? 's' : ''}` : '',
-        }),
-      })
-      if (!res.ok) return fail('Template image failed', 500)
-      change = { media_urls: [await uploadImage(user.id, Buffer.from(await res.arrayBuffer()), 'image/png')] }
+    } else if (action === 'image' || action === 'template') {
+      // Refresh: random template sirf AI ke reference ke liye
+      const template = action === 'template' ? templateId : pickTemplate(m.template, await usedTemplates(id))
+      const extra = String(instructions || '').trim().slice(0, 300)
+      const auth = { cookie: request.headers.get('cookie') || '' }
+      // strict: AI fail ho to purani image hi rahe
+      const image = await makeImage(m, template, request.url, auth, extra, true)
+      change = { media_urls: [await uploadImage(user.id, image)], auto_meta: { ...m, template } }
     } else return fail('Unknown action')
 
     const { data: saved, error } = await db.from('posts').update(change).eq('id', id).is('claimed_at', null).select('id')

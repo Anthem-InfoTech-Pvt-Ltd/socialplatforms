@@ -2,17 +2,24 @@
 import { readFile } from 'fs/promises'
 import path from 'path'
 import { createRequire } from 'module'
+import { createElement as h } from 'react'
+import { ImageResponse } from 'next/og'
 import sql from 'mssql'
 import nodemailer from 'nodemailer'
 import { createClient } from '@supabase/supabase-js'
-import { COMPANY, OCCASIONS, buildCaptionContext, type OccasionId } from '@/lib/employee-post/config'
-import { createElement as h } from 'react'
-import { ImageResponse } from 'next/og'
+import {
+  COMPANY, OCCASIONS, OCCASION_SCRIPT, buildCaptionContext, type OccasionId, type TemplateId,
+} from '@/lib/employee-post/config'
 
 // Google Chat "Anthem Space"
 const ACCOUNT_ID = process.env.AUTO_ACCOUNT_ID || '6d36f26b-8192-4980-b95f-e26714ebfb2e'
 const BUCKET = process.env.SUPABASE_POST_BUCKET || 'post-media'
 const DAY = 86_400_000
+
+// Auto posts aur refresh inhi templates mein se banenge
+const REFRESH_TEMPLATES: TemplateId[] = [
+  'skyfade', 'skyarch', 'bluecard', 'blueframe', 'bluesplit', 'skycircle', 'skycutout',
+]
 
 export const admin = () =>
   createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
@@ -24,6 +31,7 @@ export interface Meta {
   occasion: OccasionId
   years: number
   photoUrl: string
+  template?: TemplateId
 }
 
 async function employees() {
@@ -103,6 +111,65 @@ export async function upcoming() {
   return events.sort((a, b) => a.when.getTime() - b.when.getTime())
 }
 
+// Scheduled posts mein pehle se lage templates
+export async function usedTemplates(excludeId?: string) {
+  let query = admin().from('posts').select('id, auto_meta')
+    .eq('status', 'scheduled').is('deleted_at', null).not('auto_meta', 'is', null)
+  if (excludeId) query = query.neq('id', excludeId)
+  const { data } = await query
+  return (data ?? []).map((p) => (p.auto_meta as Meta).template)
+}
+
+// Sabse kam use hue templates mein se random; current wala repeat nahi hota
+export function pickTemplate(current: TemplateId | undefined, used: (TemplateId | undefined)[]) {
+  const pool = REFRESH_TEMPLATES.filter((t) => t !== current)
+  const count = (t: TemplateId) => used.filter((u) => u === t).length
+  const min = Math.min(...pool.map(count))
+  const best = pool.filter((t) => count(t) === min)
+  return best[Math.floor(Math.random() * best.length)]
+}
+
+const getSharp = () => createRequire(path.join(process.cwd(), 'node_modules', 'next', 'package.json'))('sharp')
+
+// Sirf reference: bina photo aur bina asli naam ke template render hota hai
+async function templateReference(m: Meta, template: TemplateId, origin: string, auth: Record<string, string>) {
+  const res = await fetch(new URL('/api/employee-posts/image', origin), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...auth },
+    body: JSON.stringify({
+      reference: true, occasionId: m.occasion, template, name: 'Name',
+      script: OCCASION_SCRIPT[m.occasion], logoId: 'logo_2',
+    }),
+  })
+  if (!res.ok || !res.headers.get('content-type')?.startsWith('image/')) {
+    throw new Error(`Template reference failed (${res.status})`)
+  }
+  return Buffer.from(await res.arrayBuffer())
+}
+
+// AI sirf background design banata hai; employee ki photo AI ko nahi jaati
+async function aiBackground(m: Meta, reference: Buffer, extra: string): Promise<Buffer> {
+  const small: Buffer = await getSharp()(reference).resize(500, 500, { fit: 'inside' }).png().toBuffer()
+  const form = new FormData()
+  form.append(
+    'prompt',
+    `Image 0 is only a style reference. Create a new, original ${OCCASIONS[m.occasion].label} celebration background inspired by its colors, mood and decorations, with your own different composition. Bright, elegant, corporate. Decorations mostly near the edges, calm light space in the left half and the center of the right half. No people, no faces, no text, no letters, no numbers, no logo, no photo frame. ${extra}`
+  )
+  form.append('width', '1024')
+  form.append('height', '1024')
+  form.append('input_image_0', new Blob([new Uint8Array(small)], { type: 'image/png' }), 'reference.png')
+
+  const model = '@cf/black-forest-labs/flux-2-klein-4b'
+  const ai = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/run/${model}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}` },
+    body: form,
+  })
+  const data = await ai.json()
+  if (!ai.ok || !data.result?.image) throw new Error(data.errors?.[0]?.message || 'Cloudflare image generation failed')
+  return Buffer.from(data.result.image, 'base64')
+}
+
 const GREETINGS: Partial<Record<OccasionId, string[]>> = {
   birthday: ['Happy', 'Birthday'],
   anniversary: ['Happy Work', 'Anniversary'],
@@ -116,7 +183,7 @@ const font = async (name: string, pkg: string, weight: 400 | 700) => {
   return { name, weight, style: 'normal' as const, data: await res.arrayBuffer() }
 }
 
-// Greeting, naam aur years code se (transparent layer)
+// Greeting, naam aur years code se, taaki spelling galat na ho
 async function textLayer(m: Meta) {
   const lines = GREETINGS[m.occasion] ?? ['Congratulations']
   const size = Math.min(112, Math.floor(480 / (Math.max(...lines.map((l) => l.length)) * 0.46)))
@@ -124,12 +191,13 @@ async function textLayer(m: Meta) {
   const box = (style: object, ...children: any[]) => h('div', { style: { display: 'flex', ...style } }, ...children)
 
   const element = box(
-    { width: '100%', height: '100%', backgroundImage: 'linear-gradient(90deg, rgba(214,238,255,0.96) 0%, rgba(214,238,255,0.75) 40%, rgba(214,238,255,0) 62%)' },
+    { width: '100%', height: '100%', backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.75) 40%, rgba(255,255,255,0) 60%)' },
     box(
       { flexDirection: 'column', justifyContent: 'center', width: 540, height: '100%', paddingLeft: 60, color: '#0B2E6F', fontFamily: 'Inter' },
       ...lines.map((l) => box({ fontFamily: 'Dancing Script', fontWeight: 700, fontSize: size, lineHeight: 1.1 }, l)),
       box({ width: 180, height: 7, borderRadius: 7, background: '#F5B61E', marginTop: 20, marginBottom: 28 }),
       box({ fontWeight: 700, fontSize: Math.min(52, Math.floor(470 / (m.name.length * 0.62))) }, m.name),
+      m.designation ? box({ fontSize: 26, marginTop: 8 }, m.designation) : null,
       years ? box({ fontWeight: 700, fontSize: 34, color: '#1D63D8', marginTop: 10 }, years) : null,
       box({ fontSize: 24, marginTop: 36 }, `Team ${COMPANY}`)
     )
@@ -143,60 +211,58 @@ async function textLayer(m: Meta) {
   return Buffer.from(await new ImageResponse(element, { width: 1080, height: 1080, fonts }).arrayBuffer())
 }
 
-async function aiImage(photo: Buffer, extra: string, sharp: any): Promise<Buffer> {
-  const small: Buffer = await sharp(photo).resize(500, 500, { fit: 'inside' }).png().toBuffer()
-  const form = new FormData()
-  form.append(
-    'prompt',
-    `Professional corporate portrait of the person in image 0, face, hair and clothes unchanged, natural skin tones, sharp detail, soft studio lighting, not overexposed. Person placed on the right half, waist up. Elegant sky blue background with soft bokeh, balloons and confetti. Left half is clean empty sky blue space. No text, no letters, no logo. ${extra}`
-  )
-  form.append('width', '1024')
-  form.append('height', '1024')
-  form.append('input_image_0', new Blob([new Uint8Array(small)], { type: 'image/png' }), 'employee.png')
-
-  const model = '@cf/black-forest-labs/flux-2-klein-4b'
-  const ai = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/ai/run/${model}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.CF_API_TOKEN}` },
-    body: form,
-  })
-  const data = await ai.json()
-  if (!ai.ok || !data.result?.image) throw new Error(data.errors?.[0]?.message || 'Cloudflare image generation failed')
-  return Buffer.from(data.result.image, 'base64')
-}
-
-export async function makeImage(m: Meta, extra = ''): Promise<Buffer> {
-  const sharp = createRequire(path.join(process.cwd(), 'node_modules', 'next', 'package.json'))('sharp')
+// Original photo, sirf crop aur frame. Frame ka shape har baar random
+async function photoCard(m: Meta) {
+  const sharp = getSharp()
   const res = await fetch(m.photoUrl, { signal: AbortSignal.timeout(10_000) })
   if (!res.ok) throw new Error(`No employee photo (${res.status})`)
-  const photo: Buffer = await sharp(Buffer.from(await res.arrayBuffer())).rotate().png().toBuffer()
+  const shapes = [
+    { w: 460, h: 640, path: 'M0 230 A230 230 0 0 1 460 230 V640 H0 Z' }, // arch
+    { w: 470, h: 470, path: 'M235 0 A235 235 0 1 1 234.9 0 Z' }, // circle
+    { w: 460, h: 620, path: 'M40 0 H420 Q460 0 460 40 V580 Q460 620 420 620 H40 Q0 620 0 580 V40 Q0 0 40 0 Z' }, // rounded
+  ]
+  const s = shapes[Math.floor(Math.random() * shapes.length)]
+  const svg = (inner: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${s.w}" height="${s.h}">${inner}</svg>`)
+  const input: Buffer = await sharp(Buffer.from(await res.arrayBuffer()))
+    .rotate()
+    .resize(s.w, s.h, { fit: 'cover', position: 'attention' })
+    .composite([
+      { input: svg(`<path d="${s.path}"/>`), blend: 'dest-in' },
+      { input: svg(`<path d="${s.path}" fill="none" stroke="#FFFFFF" stroke-width="16"/>`) },
+    ])
+    .png().toBuffer()
+  return { input, left: 570 + Math.round((460 - s.w) / 2), top: Math.round((1080 - s.h) / 2) }
+}
 
-  const text = await textLayer(m)
-  const logo = await sharp(await readFile(path.join(process.cwd(), 'public', 'image', 'temp', 'logo', 'logo_2.png')))
-    .resize({ width: 150, height: 150, fit: 'inside' }).png().toBuffer()
-  const top = [{ input: logo, top: 40, left: 50 }]
+// Template = sirf AI ke liye idea. AI fail ho to plain background (strict mode mein error)
+export async function makeImage(
+  m: Meta, template: TemplateId, origin: string, auth: Record<string, string>, extra = '', strict = false
+): Promise<Buffer> {
+  const sharp = getSharp()
+  const [card, text, logo] = await Promise.all([
+    photoCard(m),
+    textLayer(m),
+    readFile(path.join(process.cwd(), 'public', 'image', 'temp', 'logo', 'logo_2.png'))
+      .then((b) => sharp(b).resize({ width: 150, height: 150, fit: 'inside' }).png().toBuffer()),
+  ])
 
+  let background: Buffer
   try {
-    const ai = await aiImage(photo, extra, sharp)
-    return await sharp(ai).resize(1080, 1080).composite([{ input: text }, ...top]).jpeg({ quality: 94 }).toBuffer()
+    const ai = await aiBackground(m, await templateReference(m, template, origin, auth), extra)
+    background = await sharp(ai).resize(1080, 1080).png().toBuffer()
   } catch (err) {
-    console.warn('AI failed, using original photo:', err instanceof Error ? err.message : err)
+    if (strict) throw err
+    console.warn('AI failed, using plain background:', err instanceof Error ? err.message : err)
+    background = await sharp({ create: { width: 1080, height: 1080, channels: 3, background: '#D6EEFF' } }).png().toBuffer()
   }
 
-  // Fallback (free): sky blue background + original photo
-  const mask = Buffer.from('<svg width="480" height="760"><rect width="480" height="760" rx="36"/></svg>')
-  const card = await sharp(photo)
-    .resize(480, 760, { fit: 'cover', position: 'attention' })
-    .composite([{ input: mask, blend: 'dest-in' }])
-    .png().toBuffer()
-
-  return sharp({ create: { width: 1080, height: 1080, channels: 3, background: '#D6EEFF' } })
-    .composite([{ input: text }, { input: card, top: 160, left: 560 }, ...top])
-    .jpeg({ quality: 94 })
+  return sharp(background)
+    .composite([{ input: text }, card, { input: logo, top: 40, left: 50 }])
+    .png()
     .toBuffer()
 }
 
-export async function uploadImage(userId: string, data: Buffer, type = 'image/jpeg') {
+export async function uploadImage(userId: string, data: Buffer, type = 'image/png') {
   const db = admin()
   const file = `${userId}/auto-${crypto.randomUUID()}.${type === 'image/png' ? 'png' : 'jpg'}`
   const { error } = await db.storage.from(BUCKET).upload(file, data, { contentType: type })
@@ -264,13 +330,13 @@ async function notify(m: Meta, when: Date, imageUrl: string, origin: string) {
     </table>
   </div>`
 
-await mail.sendMail({
-  from: process.env.SMTP_FROM ?? process.env.SMTP_USER,
-  to: 'nandani@antheminfotech.com, diljeet@antheminfotech.com',
-  subject: `Review required: ${label} post for ${m.name}`,
-  text: `Hello,\n\nA ${label.toLowerCase()} post for ${m.name} is scheduled for ${date} (IST).\n\nPreview: ${imageUrl}\nReview and customize: ${link}`,
-  html,
-})
+  await mail.sendMail({
+    from: process.env.SMTP_FROM ?? process.env.SMTP_USER,
+    to: 'nandani@antheminfotech.com, diljeet@antheminfotech.com',
+    subject: `Review required: ${label} post for ${m.name}`,
+    text: `Hello,\n\nA ${label.toLowerCase()} post for ${m.name} is scheduled for ${date} (IST).\n\nPreview: ${imageUrl}\nReview and customize: ${link}`,
+    html,
+  })
 }
 
 export async function runAutoPosts(origin: string) {
@@ -283,6 +349,9 @@ export async function runAutoPosts(origin: string) {
   await db.from('posts').delete().eq('auto_meta->>state', 'generating')
     .lt('scheduled_at', new Date(started + 8 * DAY).toISOString())
     .lt('auto_meta->>startedAt', new Date(started - 15 * 60_000).toISOString())
+
+  const auth = { authorization: `Bearer ${process.env.CRON_SECRET || process.env.OTP_SECRET}` }
+  const used = await usedTemplates()
 
   const results: { key: string; ok: boolean; error?: string }[] = []
   for (const { key, when, ...meta } of await upcoming()) {
@@ -300,11 +369,13 @@ export async function runAutoPosts(origin: string) {
     }
 
     try {
-      const url = await uploadImage(account.user_id, await makeImage(meta))
+      const template = pickTemplate(undefined, used)
+      const url = await uploadImage(account.user_id, await makeImage(meta, template, origin, auth))
       const { error: saveError } = await db.from('posts').update({
-        content: await makeCaption(meta), media_urls: [url], status: 'scheduled', auto_meta: meta,
+        content: await makeCaption(meta), media_urls: [url], status: 'scheduled', auto_meta: { ...meta, template },
       }).eq('id', row.id)
       if (saveError) throw new Error(saveError.message)
+      used.push(template)
       await notify(meta, when, url, origin).catch((e) => console.error('Mail failed:', e))
       results.push({ key, ok: true })
     } catch (err) {

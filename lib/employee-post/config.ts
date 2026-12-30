@@ -303,7 +303,7 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.anthemi
 export const SITE_LABEL = SITE_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'info@antheminfotech.com'
 
-export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream' | 'navy' | 'ember' | 'bluesplit' | 'blueframe' | 'bluecard' | 'lantern' | 'bauble'
+export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream' | 'navy' | 'ember' | 'bluesplit' | 'blueframe' | 'bluecard' | 'lantern' | 'bauble' | 'skyarch' | 'skyfade' | 'skycircle' | 'skycutout'
 
 export type LogoId = 'logo_1' | 'logo_2'
 export const LOGO_OPTIONS: LogoId[] = ['logo_1', 'logo_2']
@@ -334,6 +334,10 @@ export const TEMPLATE_LIST: TemplateDef[] = [
   { id: 'bluecard', label: 'Blue Card', hint: 'Card with round photo', bg: '#0B3A75', accent: '#5EB3F6', frame: 'circle', occasions: ['welcome', 'promotion', 'achievement', 'farewell'], defaultLogo: 'logo_1' },
   { id: 'lantern', label: 'Lantern Night', hint: 'Warm lights, centered', bg: 'linear-gradient(160deg,#0A1238,#182660)', accent: '#E5C468', frame: 'circle', occasions: ['birthday', 'marriage'] },
   { id: 'bauble', label: 'Golden Baubles', hint: 'Festive navy & gold', bg: 'linear-gradient(160deg,#0B1027,#1A2450)', accent: '#E5C468', frame: 'circle', occasions: ['birthday', 'marriage'] },
+  { id: 'skyarch', label: 'Festive Garland', hint: 'Flags, balloons, waves', bg: 'radial-gradient(circle,#FFFFFF,#9FD2FF)', accent: '#F0644B', frame: 'circle', occasions: 'all', defaultLogo: 'logo_2' },
+  { id: 'skyfade', label: 'Diagonal Studio', hint: 'Navy slant, tall photo', bg: 'linear-gradient(105deg,#E3F3FF 55%,#0A2A66 55%)', accent: '#F2B93B', frame: 'round', occasions: 'all', defaultLogo: 'logo_2' },
+  { id: 'skycircle', label: 'Arch Frame', hint: 'Arched photo, navy footer', bg: 'radial-gradient(circle,#FFFFFF,#9FD2FF)', accent: '#D9A32E', frame: 'round', occasions: 'all', defaultLogo: 'logo_2' },
+  { id: 'skycutout', label: 'Free Cutout', hint: 'Background removed photo', bg: 'radial-gradient(circle,#FFFFFF,#9FD2FF)', accent: '#D9A32E', frame: 'square', occasions: 'all', defaultLogo: 'logo_2' },
 ]
 
 // Fixed defaults. They never follow the occasion; they change only when the user picks something.

@@ -1314,3 +1314,271 @@ export function Bauble(d: CardData): ReactElement {
     </div>
   )
 }
+
+/* ---------- 14-16. Sky series: Garland, Diagonal, Mosaic ---------- */
+const SERIF = 'Playfair Display'
+const CURSIVE = 'Great Vibes'
+const INK = '#0A1B45', ROYAL = '#0B5CB8', GOLD = '#F2B93B', CORAL = '#F0644B'
+
+function sky(d: CardData, width: number, maxTitle: number) {
+  const { u } = frame(d)
+  const words = d.script.trim().split(/\s+/)
+  const big = words.pop() || ''
+  const size = (t: string, max: number) => u(Math.min(max, Math.floor(width / (Math.max(1, t.length) * 0.56))))
+  return {
+    top: words.length ? words.join(' ') : subTitle(d),
+    big,
+    role: [d.designation, d.badge].filter(Boolean).join(', '),
+    title: textStyle(d.styles, 'script', size(big, maxTitle), SERIF),
+    name: textStyle(d.styles, 'name', size(d.name, 46), SANS),
+    rl: textStyle(d.styles, 'role', u(23), SANS),
+    msg: textStyle(d.styles, 'message', u(d.subline.length > 130 ? 22 : 25), SANS),
+  }
+}
+
+function Art({ d, body }: { d: CardData; body: string }) {
+  const { H } = frame(d)
+  return (
+    <img src={svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${H}" viewBox="0 0 1080 ${H}">${body}</svg>`)} width={d.w} height={d.h} style={{ position: 'absolute', top: 0, left: 0 }} />
+  )
+}
+
+const radial = (H: number) => `<defs><radialGradient id="g" cx="540" cy="${H / 2}" r="${H * 0.72}" gradientUnits="userSpaceOnUse">
+<stop offset="0.3" stop-color="#FFFFFF"/><stop offset="0.7" stop-color="#E3F3FF"/><stop offset="1" stop-color="#9FD2FF"/></radialGradient></defs>
+<rect width="1080" height="${H}" fill="url(#g)"/>`
+
+function Pic({ d, width, height, radius }: { d: CardData; width: number; height: number; radius: number }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width, height, overflow: 'hidden', borderRadius: radius, background: '#CFE6F8' }}>
+      {d.photo ? (
+        <img src={d.photo} width={width} height={height} style={{ objectFit: 'cover', borderRadius: radius }} />
+      ) : (
+        <div style={{ display: 'flex', fontSize: width * 0.3, fontWeight: 700, color: ROYAL }}>{initials(d.name)}</div>
+      )}
+    </div>
+  )
+}
+
+const skyRoot = (d: CardData) => ({
+  position: 'relative' as const, display: 'flex', overflow: 'hidden', width: d.w, height: d.h, background: '#FFFFFF', fontFamily: SANS, color: INK,
+})
+
+/* ----- 14. Festive Garland ----- */
+export function SkyArch(d: CardData): ReactElement {
+  const { u, oy, H } = frame(d)
+  const t = sky(d, 860, 92)
+  const cy = oy + 575
+  const colors = [ROYAL, GOLD, CORAL, '#35B8A6']
+
+  const rays = Array.from({ length: 24 }, (_, i) => {
+    const p = (a: number) => `${540 + Math.cos(a) * 520},${cy + Math.sin(a) * 520}`
+    const a = (i * Math.PI) / 12
+    return `<polygon points="540,${cy} ${p(a)} ${p(a + 0.12)}" fill="#6FBBF5" fill-opacity="0.13"/>`
+  }).join('')
+  const flags = Array.from({ length: 18 }, (_, i) => {
+    const x = i * 62
+    const y = 8 + Math.sin((i / 17) * Math.PI) * 34
+    return `<polygon points="${x},${y} ${x + 54},${y + 4} ${x + 27},${y + 56}" fill="${colors[i % 4]}"/>`
+  }).join('')
+  const balloon = (x: number, y: number, r: number, c: string) =>
+    `<path d="M${x} ${y + r * 1.2} q -26 60 0 120 t 0 110" fill="none" stroke="#7B93B5" stroke-width="3"/>
+<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.22}" fill="${c}"/>
+<ellipse cx="${x - r * 0.35}" cy="${y - r * 0.45}" rx="${r * 0.18}" ry="${r * 0.32}" fill="#FFFFFF" fill-opacity="0.6"/>`
+  const art = `${radial(H)}${rays}${flags}
+${balloon(105, cy - 90, 58, ROYAL)}${balloon(195, cy + 40, 44, GOLD)}${balloon(975, cy - 90, 58, CORAL)}${balloon(885, cy + 40, 44, '#35B8A6')}
+<path d="M0 ${H - 100} C270 ${H - 180} 560 ${H - 30} 1080 ${H - 130} V${H} H0 Z" fill="#8CC8FA"/>
+<path d="M0 ${H - 60} C300 ${H - 130} 700 ${H} 1080 ${H - 80} V${H} H0 Z" fill="#0A2A66"/>`
+
+  return (
+    <div style={skyRoot(d)}>
+      <Art d={d} body={art} />
+    <div style={{ position: 'absolute', left: u(56), top: u(108), display: 'flex' }}><LogoImg d={d} height={u(104)} maxW={u(320)} color={INK} /></div>
+      <div style={{ position: 'absolute', left: u(90), top: oy + u(178), width: u(900), display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <div style={{ display: 'flex', fontFamily: CURSIVE, fontSize: u(76), color: CORAL, lineHeight: 1.05 }}>{t.top}</div>
+        <div style={{ display: 'flex', ...t.title, fontWeight: 700, lineHeight: 1.15 }}>{t.big}</div>
+        <div style={{ display: 'flex', marginTop: u(14), padding: u(10), borderRadius: u(410), background: '#FFFFFF', border: `${u(6)}px solid ${GOLD}` }}>
+          <Pic d={d} width={u(358)} height={u(358)} radius={u(358)} />
+        </div>
+        <div style={{ display: 'flex', marginTop: u(-36), padding: `${u(10)}px ${u(48)}px`, borderRadius: u(50), background: ROYAL, border: `${u(5)}px solid #FFFFFF`, color: '#FFFFFF', ...t.name, fontWeight: 700 }}>{d.name}</div>
+        {t.role ? <div style={{ display: 'flex', marginTop: u(8), ...t.rl, fontWeight: 700, color: ROYAL }}>{t.role}</div> : null}
+        {d.subline ? <div style={{ display: 'flex', justifyContent: 'center', width: u(640), marginTop: u(10), ...t.msg, lineHeight: 1.35 }}>{d.subline}</div> : null}
+      </div>
+      <div style={{ position: 'absolute', left: 0, bottom: u(18), width: d.w, display: 'flex', justifyContent: 'center', fontSize: u(21), color: '#FFFFFF' }}>With warm wishes, Team Anthem Infotech</div>
+    </div>
+  )
+}
+
+/* ----- 15. Diagonal Studio ----- */
+export function SkyFade(d: CardData): ReactElement {
+  const { u, oy, H } = frame(d)
+  const t = sky(d, 430, 100)
+  const dots = Array.from({ length: 80 }, (_, i) =>
+    `<circle cx="${862 + (i % 8) * 27}" cy="${30 + Math.floor(i / 8) * 17}" r="3" fill="#FFFFFF" fill-opacity="0.55"/>`
+  ).join('')
+  const art = `${radial(H)}
+<circle cx="0" cy="${H}" r="330" fill="none" stroke="#6FBBF5" stroke-opacity="0.35" stroke-width="60"/>
+<circle cx="0" cy="${H}" r="220" fill="none" stroke="#6FBBF5" stroke-opacity="0.25" stroke-width="30"/>
+<polygon points="610,0 640,0 500,${H} 470,${H}" fill="${GOLD}"/>
+<polygon points="660,0 1080,0 1080,${H} 520,${H}" fill="#0A2A66"/>
+<polygon points="900,${H} 1080,${H - 420} 1080,${H}" fill="#1673C8"/>${dots}`
+
+  return (
+    <div style={skyRoot(d)}>
+      <Art d={d} body={art} />
+      <div style={{ position: 'absolute', left: u(56), top: u(48), display: 'flex' }}><LogoImg d={d} height={u(84)} maxW={u(260)} color={INK} /></div>
+
+      <div style={{ position: 'absolute', left: u(550), top: oy + u(210), display: 'flex', padding: u(12), borderRadius: u(36), background: '#FFFFFF', boxShadow: `0 ${u(24)}px ${u(50)}px rgba(0,0,0,0.3)` }}>
+        <Pic d={d} width={u(456)} height={u(720)} radius={u(26)} />
+      </div>
+
+      <div style={{ position: 'absolute', left: u(56), top: oy + u(190), width: u(450), display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', fontFamily: CURSIVE, fontSize: u(92), color: ROYAL, lineHeight: 1.1 }}>{t.top}</div>
+        <div style={{ display: 'flex', ...t.title, fontWeight: 700, lineHeight: 1.15 }}>{t.big}</div>
+        <div style={{ display: 'flex', width: u(120), height: u(8), margin: `${u(24)}px 0`, background: GOLD }} />
+        {d.subline ? <div style={{ display: 'flex', width: u(420), ...t.msg, lineHeight: 1.5 }}>{d.subline}</div> : null}
+        <div style={{ display: 'flex', flexDirection: 'column', marginTop: u(34), width: u(440), padding: `${u(22)}px ${u(26)}px`, borderRadius: u(18), background: '#FFFFFF', borderLeft: `${u(10)}px solid ${ROYAL}`, boxShadow: `0 ${u(12)}px ${u(30)}px rgba(10,27,69,0.16)` }}>
+          <div style={{ display: 'flex', ...t.name, fontWeight: 700, color: ROYAL }}>{d.name}</div>
+          {t.role ? <div style={{ display: 'flex', marginTop: u(6), ...t.rl }}>{t.role}</div> : null}
+        </div>
+      </div>
+      <div style={{ position: 'absolute', left: u(56), bottom: u(44), display: 'flex', flexDirection: 'column', fontSize: u(22) }}>
+        <div style={{ display: 'flex' }}>With warm wishes,</div>
+        <div style={{ display: 'flex', fontWeight: 700 }}>Team Anthem Infotech</div>
+      </div>
+    </div>
+  )
+}
+
+/* ----- 16. Cutout ----- */
+export function SkyCircle(d: CardData): ReactElement {
+  const { u, oy, H } = frame(d)
+  const words = d.script.trim().split(/\s+/)
+  const top = words.length > 1 ? words[0] : ''
+  const big = words.length > 1 ? words.slice(1).join(' ') : words[0]
+  const sub = top ? '' : subTitle(d)
+
+  const BAND = 80
+  const boxW = oy ? 620 : 500
+  const boxH = Math.round((boxW * 900) / 700)
+  const photoTop = H - BAND - boxH
+  const archX = 1080 - boxW - 30
+  const r = boxW / 2
+  // const cut = d.photo?.startsWith('data:image/png')
+
+  const title = textStyle(d.styles, 'script', u(Math.min(128, Math.floor(940 / (Math.max(1, big.length) * 0.56)))), SERIF)
+  const hd = textStyle(d.styles, 'headline', u(34), SANS)
+  const nm = textStyle(d.styles, 'name', u(fit(d.name, 56, 1080 - boxW - 130)), SERIF)
+  const rl = textStyle(d.styles, 'role', u(26), SANS)
+  const ms = textStyle(d.styles, 'message', u(d.subline.length > 130 ? 24 : 27), SANS)
+
+  const arch = (gap: number) =>
+    `M${archX - gap} ${H - BAND} V${photoTop + r} A${r + gap} ${r + gap} 0 0 1 ${archX + boxW + gap} ${photoTop + r} V${H - BAND}`
+  const dots = Array.from({ length: 30 }, (_, i) =>
+    `<circle cx="${930 + (i % 6) * 22}" cy="${44 + Math.floor(i / 6) * 22}" r="3.5" fill="#1673C8" fill-opacity="0.35"/>`
+  ).join('')
+  const art = `${radial(H)}${dots}
+<path d="${arch(0)} Z" fill="#CDE8FF"/>
+<path d="${arch(18)}" fill="none" stroke="#D9A32E" stroke-width="5"/>
+<rect x="0" y="${H - BAND}" width="1080" height="${BAND}" fill="#0A2A66"/>
+<rect x="0" y="${H - BAND}" width="1080" height="6" fill="#D9A32E"/>`
+
+  return (
+    <div style={skyRoot(d)}>
+      <Art d={d} body={art} />
+           <div style={{ position: 'absolute', left: u(archX), bottom: u(BAND), width: u(boxW), height: u(boxH), display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#CDE8FF', borderRadius: `${u(r)}px ${u(r)}px 0 0` }}>
+        {d.photo ? (
+          <img src={d.photo} width={u(boxW)} height={u(boxH)} style={{ objectFit: 'cover', borderRadius: `${u(r)}px ${u(r)}px 0 0` }} />
+        ) : (
+          <div style={{ display: 'flex', fontSize: u(150), fontWeight: 700, color: ROYAL }}>{initials(d.name)}</div>
+        )}
+      </div>
+
+      <div style={{ position: 'absolute', left: u(56), top: u(36), display: 'flex', alignItems: 'center', gap: u(18) }}>
+        <LogoImg d={d} height={u(92)} maxW={u(260)} color={INK} />
+        {d.logoRatio < 1.5 ? (
+          <div style={{ display: 'flex', fontSize: u(30), fontWeight: 700, color: INK }}>Anthem Infotech Pvt Ltd</div>
+        ) : null}
+      </div>
+
+      <div style={{ position: 'absolute', left: 0, top: u(oy ? 180 : 140), width: d.w, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+        {top ? <div style={{ display: 'flex', fontFamily: CURSIVE, fontSize: u(84), color: '#A86F0A', lineHeight: 1 }}>{top}</div> : null}
+        <div style={{ display: 'flex', ...title, fontWeight: 700, lineHeight: 1.15 }}>{big}</div>
+        {sub ? <div style={{ display: 'flex', ...hd, fontWeight: 700, color: '#A86F0A' }}>{sub}</div> : null}
+      </div>
+
+      <div style={{ position: 'absolute', left: u(56), top: u(photoTop), width: u(1080 - boxW - 110), height: u(boxH), display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+        <div style={{ display: 'flex', ...nm, fontWeight: 700, color: ROYAL, lineHeight: 1.2 }}>{d.name}</div>
+        {d.designation ? <div style={{ display: 'flex', marginTop: u(4), ...rl }}>{d.designation}</div> : null}
+        {d.badge ? (
+          <div style={{ display: 'flex', marginTop: u(14) }}>
+            <div style={{ display: 'flex', padding: `${u(6)}px ${u(22)}px`, borderRadius: u(30), background: GOLD, fontSize: u(24), fontWeight: 700 }}>{d.badge}</div>
+          </div>
+        ) : null}
+        <div style={{ display: 'flex', width: u(120), height: u(6), margin: `${u(26)}px 0`, background: GOLD }} />
+        {d.subline ? <div style={{ display: 'flex', ...ms, lineHeight: 1.5 }}>{d.subline}</div> : null}
+      </div>
+
+      <div style={{ position: 'absolute', left: 0, bottom: 0, width: d.w, height: u(BAND - 6), display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `0 ${u(56)}px`, color: '#FFFFFF', fontSize: u(23) }}>
+        <div style={{ display: 'flex' }}>With warm wishes, Team Anthem Infotech</div>
+        <div style={{ display: 'flex' }}>{d.site}</div>
+      </div>
+    </div>
+  )
+}
+
+
+/* ----- 17. Free Cutout: photo bina kisi container ke ----- */
+export function SkyCutout(d: CardData): ReactElement {
+  const { u, oy, H } = frame(d)
+  const words = d.script.trim().split(/\s+/)
+  const big = words.pop() || ''
+  const top = words.join(' ')
+  const sub = top ? '' : subTitle(d)
+  const width = oy ? 640 : 540
+  const boxW = oy ? 710 : 630
+  const boxH = Math.round((boxW * 900) / 700)
+  const cut = d.photo?.startsWith('data:image/png')
+
+  const title = textStyle(d.styles, 'script', u(Math.min(oy ? 148 : 130, Math.floor(width / (Math.max(1, big.length) * 0.54)))), SERIF)
+  const nm = textStyle(d.styles, 'name', u(fit(d.name, 68, 520)), SERIF)
+  const rl = textStyle(d.styles, 'role', u(24), SANS)
+  const ms = textStyle(d.styles, 'message', u(d.subline.length > 130 ? 25 : 28), SANS)
+
+  const ribbon = (p: string) => `<path d="${p}" fill="none" stroke="#D9A32E" stroke-width="18" stroke-linecap="round"/>`
+  const art = `${radial(H)}
+<circle cx="800" cy="${H - 320}" r="390" fill="none" stroke="#E2B23C" stroke-width="4"/>
+${ribbon('M1030 -10 C950 50 1110 100 1035 160 S1020 230 1062 250')}
+${ribbon(`M-10 ${H - 45} C60 ${H - 120} 100 ${H - 5} 170 ${H - 75}`)}`
+
+  return (
+    <div style={skyRoot(d)}>
+      <Art d={d} body={art} />
+      {cut ? (
+        <img src={d.photo!} width={u(boxW)} height={u(boxH)} style={{ position: 'absolute', right: 0, bottom: 0 }} />
+      ) : (
+        <div style={{ position: 'absolute', right: u(50), bottom: 0, display: 'flex' }}>
+          <Pic d={d} width={u(460)} height={u(660)} radius={u(230)} />
+        </div>
+      )}
+
+      <div style={{ position: 'absolute', left: u(56), top: u(44), display: 'flex', alignItems: 'center', gap: u(20) }}>
+        <LogoImg d={d} height={u(96)} maxW={u(260)} color={INK} />
+        {d.logoRatio < 1.5 ? (
+          <div style={{ display: 'flex', paddingLeft: u(20), borderLeft: `${u(3)}px solid ${INK}`, fontSize: u(34), fontWeight: 700 }}>Anthem Infotech Pvt Ltd</div>
+        ) : null}
+      </div>
+
+      <div style={{ position: 'absolute', left: u(56), top: u(oy + 180), width: u(width + 40), display: 'flex', flexDirection: 'column' }}>
+        {top ? <div style={{ display: 'flex', fontFamily: CURSIVE, fontSize: u(124), color: '#A86F0A', lineHeight: 1 }}>{top}</div> : null}
+        <div style={{ display: 'flex', ...title, fontWeight: 700, lineHeight: 1.1 }}>{big}</div>
+        {sub ? <div style={{ display: 'flex', fontSize: u(30), fontWeight: 700, color: '#A86F0A' }}>{sub}</div> : null}
+        <div style={{ display: 'flex', marginTop: u(6), ...nm, fontWeight: 700, color: ROYAL, lineHeight: 1.2 }}>{d.name}</div>
+        {d.designation || d.badge ? <div style={{ display: 'flex', ...rl }}>{[d.designation, d.badge].filter(Boolean).join(', ')}</div> : null}
+        <div style={{ display: 'flex', width: u(190), height: u(5), margin: `${u(28)}px 0`, background: GOLD }} />
+        {d.subline ? <div style={{ display: 'flex', width: u(410), ...ms, lineHeight: 1.5 }}>{d.subline}</div> : null}
+        <div style={{ display: 'flex', marginTop: u(36), fontSize: u(26) }}>With warm wishes,</div>
+        <div style={{ display: 'flex', fontSize: u(28), fontWeight: 700 }}>Team Anthem Infotech</div>
+      </div>
+    </div>
+  )
+}
