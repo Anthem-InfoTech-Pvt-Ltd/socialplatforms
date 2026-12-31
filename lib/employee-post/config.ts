@@ -303,7 +303,7 @@ export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.anthemi
 export const SITE_LABEL = SITE_URL.replace(/^https?:\/\//, '').replace(/\/$/, '')
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'info@antheminfotech.com'
 
-export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream' | 'navy' | 'ember' | 'bluesplit' | 'blueframe' | 'bluecard' | 'lantern' | 'bauble' | 'skyarch' | 'skyfade' | 'skycircle' | 'skycutout'
+export type TemplateId = 'classic' | 'corporate' | 'sky' | 'ribbon' | 'gold' | 'cream' | 'navy' | 'ember' | 'bluesplit' | 'blueframe' | 'bluecard' | 'lantern' | 'bauble' | 'skyarch' | 'skyfade' | 'skycircle' | 'skycutout' | 'skypolaroid'
 
 export type LogoId = 'logo_1' | 'logo_2'
 export const LOGO_OPTIONS: LogoId[] = ['logo_1', 'logo_2']
@@ -338,6 +338,7 @@ export const TEMPLATE_LIST: TemplateDef[] = [
   { id: 'skyfade', label: 'Diagonal Studio', hint: 'Navy slant, tall photo', bg: 'linear-gradient(105deg,#E3F3FF 55%,#0A2A66 55%)', accent: '#F2B93B', frame: 'round', occasions: 'all', defaultLogo: 'logo_2' },
   { id: 'skycircle', label: 'Arch Frame', hint: 'Arched photo, navy footer', bg: 'radial-gradient(circle,#FFFFFF,#9FD2FF)', accent: '#D9A32E', frame: 'round', occasions: 'all', defaultLogo: 'logo_2' },
   { id: 'skycutout', label: 'Free Cutout', hint: 'Background removed photo', bg: 'radial-gradient(circle,#FFFFFF,#9FD2FF)', accent: '#D9A32E', frame: 'square', occasions: 'all', defaultLogo: 'logo_2' },
+  { id: 'skypolaroid', label: 'Polaroid', hint: 'Photo card with name', bg: 'linear-gradient(180deg,#FFFFFF,#AEDFEA)', accent: '#1D8FE1', frame: 'square', occasions: 'all', defaultLogo: 'logo_1' },
 ]
 
 // Fixed defaults. They never follow the occasion; they change only when the user picks something.

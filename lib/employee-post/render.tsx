@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import type { DecorId, LayoutId, Palette, TemplateId } from './config'
 import {
   Corporate, Sky, Ribbon, Gold, Cream, Navy, Ember, BlueSplit, BlueFrame, BlueCard, Lantern, Bauble, Photo,
-  SkyArch, SkyFade, SkyCircle, SkyCutout,
+  SkyArch, SkyFade, SkyCircle, SkyCutout, SkyPolaroid
 } from './templates'
 import { textStyle, type TextStyles } from './fonts'
 
@@ -332,6 +332,7 @@ export function renderCard(d: CardData): ReactElement {
     case 'skyfade': return SkyFade(d)
     case 'skycircle': return SkyCircle(d)
     case 'skycutout': return SkyCutout(d)
+    case 'skypolaroid': return SkyPolaroid(d)
   }
   if (d.layout === 'split') return Split(d)
   if (d.layout === 'poster') return Poster(d)

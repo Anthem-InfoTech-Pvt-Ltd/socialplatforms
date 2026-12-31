@@ -1582,3 +1582,78 @@ ${ribbon(`M-10 ${H - 45} C60 ${H - 120} 100 ${H - 5} 170 ${H - 75}`)}`
     </div>
   )
 }
+
+
+/* ----- 18. Polaroid ----- */
+export function SkyPolaroid(d: CardData): ReactElement {
+  const { u, oy, H } = frame(d)
+  const warm = /anniversary/i.test(d.label) // anniversary: beige theme, photo right
+  const lines = d.script.trim().split(/\s+/)
+  const longest = Math.max(1, ...lines.map((l) => l.length))
+  const nth = ordinal(d.badge)
+  const heading = warm ? `On your ${nth ? `${nth} ` : ''}${d.label}` : lines.length > 1 ? '' : subTitle(d)
+
+  const sc = textStyle(d.styles, 'script', u(Math.min(160, Math.floor(520 / ((longest + 1) * 0.4)))), CURSIVE)
+  const hd = textStyle(d.styles, 'headline', u(30), SANS)
+  const nm = textStyle(d.styles, 'name', u(fit(d.name, 34, 390)), SANS)
+  const ms = textStyle(d.styles, 'message', u(d.subline.length > 130 ? 25 : 28), SANS)
+  const ink = warm ? '#3B1F12' : '#111827'
+  const align = warm ? 'flex-start' : 'center'
+
+  const colors = warm ? ['#C9972E', '#E8C468', '#A87618'] : ['#1D8FE1', '#35C6D6', '#7B6CF0']
+  const confetti = Array.from({ length: 90 }, (_, i) => {
+    const x = i % 2 ? (i * 37) % 300 : 780 + ((i * 53) % 300)
+    const y = (i * 29) % 210
+    return `<rect x="${x}" y="${y}" width="${5 + (i % 3) * 3}" height="${warm ? 6 : 14}" rx="2" fill="${colors[i % 3]}" fill-opacity="0.75" transform="rotate(${(i * 47) % 180} ${x} ${y})"/>`
+  }).join('')
+  const balloon = (x: number, y: number, r: number) =>
+    `<path d="M${x} ${y + r * 1.2} q -18 40 0 80 t 0 90" fill="none" stroke="#8FB8CC" stroke-width="2"/>
+<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 1.2}" fill="#8FD3EE" fill-opacity="0.85"/>
+<ellipse cx="${x - r * 0.35}" cy="${y - r * 0.45}" rx="${r * 0.18}" ry="${r * 0.3}" fill="#FFFFFF" fill-opacity="0.7"/>`
+  const [c1, c2] = warm ? ['#FFFDF9', '#E6D3C2'] : ['#FFFFFF', '#AEDFEA']
+  const art = `<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="${c1}"/><stop offset="0.65" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient></defs>
+<rect width="1080" height="${H}" fill="url(#bg)"/>${confetti}
+${warm ? '' : `${balloon(1040, H - 290, 58)}${balloon(960, H - 190, 46)}${balloon(1055, H - 150, 52)}`}`
+
+  return (
+    <div style={{ position: 'relative', display: 'flex', overflow: 'hidden', width: d.w, height: d.h, fontFamily: SANS, color: ink }}>
+      <Art d={d} body={art} />
+
+      <div style={{ position: 'absolute', left: 0, top: u(60) + Math.round(oy / 2), width: d.w, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: u(22) }}>
+        <LogoImg d={d} height={u(195)} maxW={u(620)} color={ink} />
+        {/* {d.logoRatio < 1.5 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', fontSize: u(40), lineHeight: 1.15, color: '#374151' }}>
+            <div style={{ display: 'flex', fontWeight: 700 }}>ANTHEM</div>
+            <div style={{ display: 'flex' }}>INFOTECH</div>
+          </div>
+        ) : null} */}
+      </div>
+
+      <div style={{ position: 'absolute', left: u(warm ? 570 : 70), top: oy + u(260), width: u(440), height: u(700), display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: u(26), background: '#FFFFFF', boxShadow: `0 ${u(20)}px ${u(44)}px rgba(0,0,0,0.2)` }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: u(388), height: u(560), overflow: 'hidden', background: '#DDE7EE' }}>
+          {d.photo ? (
+            <img src={d.photo} width={u(388)} height={u(560)} style={{ objectFit: 'cover' }} />
+          ) : (
+            <div style={{ display: 'flex', fontSize: u(130), fontWeight: 700 }}>{initials(d.name)}</div>
+          )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: u(112), ...nm, fontWeight: 700, textTransform: 'uppercase' }}>{d.name}</div>
+      </div>
+
+      <div style={{ position: 'absolute', left: u(warm ? 60 : 545), top: oy + u(260), width: u(480), height: u(700), display: 'flex', flexDirection: 'column', alignItems: align, justifyContent: 'center' }}>
+        {lines.map((l, i) => (
+          <div key={i} style={{ display: 'flex', ...sc, color: ink, lineHeight: 1.05 }}>{i === lines.length - 1 ? `${l}!` : l}</div>
+        ))}
+        {heading ? (
+          <div style={{ display: 'flex', width: u(470), justifyContent: align, textAlign: warm ? 'left' : 'center', marginTop: u(30), ...hd, fontWeight: 700, textTransform: 'uppercase', lineHeight: 1.3 }}>{heading}</div>
+        ) : null}
+        {d.subline ? (
+          <div style={{ display: 'flex', width: u(430), justifyContent: align, textAlign: warm ? 'left' : 'center', marginTop: u(30), ...ms, lineHeight: 1.5 }}>{d.subline}</div>
+        ) : null}
+      </div>
+
+      <div style={{ position: 'absolute', left: 0, bottom: u(36), width: d.w, display: 'flex', justifyContent: 'center', fontSize: u(25), fontWeight: 700, letterSpacing: u(1) }}>{d.site}</div>
+    </div>
+  )
+}
