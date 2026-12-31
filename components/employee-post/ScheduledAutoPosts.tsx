@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import { createPortal } from 'react-dom'
-import { AtSign, Check, MessageCircleMore, Pencil, Undo2, X } from 'lucide-react'
+import { AtSign, Check, Loader2, MessageCircleMore, Pencil, Undo2, X } from 'lucide-react'
 import { useAuth } from '@/store/AuthContext'
 import { uploadPostImage } from '@/lib/supabase/storage'
 import { OCCASIONS, templatesForOccasion, type OccasionId } from '@/lib/employee-post/config'
@@ -63,17 +63,27 @@ const titleOf = (post: ScheduledPost) =>
     ? `${post.auto_meta.name}, ${OCCASIONS[post.auto_meta.occasion].label}`
     : post.content.split('\n')[0].slice(0, 60) || 'Post'
 
+// Image poori download hone tak wait karta hai
+const preload = (src: string) =>
+  new Promise<void>((resolve) => {
+    const img = new Image()
+    img.onload = img.onerror = () => resolve()
+    img.src = src
+  })
+
 export function ScheduledAutoPosts() {
   const [posts, setPosts] = useState<ScheduledPost[]>([])
   const [accounts, setAccounts] = useState<Account[]>([])
   const [editingId, setEditingId] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    const data = await fetch('/api/employee-posts/auto').then((r) => r.json()).catch(() => null)
+  const load = useCallback(async (): Promise<ScheduledPost[] | undefined> => {
+    const data = await fetch('/api/employee-posts/auto', { cache: 'no-store' }).then((r) => r.json()).catch(() => null)
     if (!data?.success) return
     setAccounts(data.accounts ?? [])
     setPosts(data.posts)
+    return data.posts
   }, [])
+
   useEffect(() => void load(), [load])
 
   const editing = posts.find((p) => p.id === editingId)
@@ -183,7 +193,7 @@ function AccountPicker({ accounts, selected, onChange }: {
 function EditPopup({ post, accounts, reload, onClose }: {
   post: ScheduledPost
   accounts: Account[]
-  reload: () => Promise<void>
+  reload: () => Promise<ScheduledPost[] | undefined>
   onClose: () => void
 }) {
   const { user } = useAuth()
@@ -265,7 +275,9 @@ function EditPopup({ post, accounts, reload, onClose }: {
       })
       const data = await res.json()
       if (!data.success) throw new Error(data.error)
-      await reload()
+        const fresh = await reload()
+      const newImage = fresh?.find((p) => p.id === post.id)?.media_urls?.[0]
+      if (newImage && newImage !== post.media_urls?.[0]) await preload(newImage)
       if (action === 'save' || action === 'cancel') onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed')
@@ -303,9 +315,17 @@ function EditPopup({ post, accounts, reload, onClose }: {
 
           <div className="grid gap-4 overflow-y-auto p-5 md:grid-cols-[230px_minmax(0,1fr)]">
             <div className="space-y-2">
-              {post.media_urls?.[0] && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={post.media_urls[0]} alt={titleOf(post)} className="w-full rounded-lg border border-border" />
+                         {post.media_urls?.[0] && (
+                <div className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={post.media_urls[0]} alt={titleOf(post)} className="w-full rounded-lg border border-border" />
+                  {['image', 'template', 'upload'].includes(busy) && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-lg bg-black/55 text-white">
+                      <Loader2 className="h-7 w-7 animate-spin" />
+                      <span className="text-xs font-medium">Updating image…</span>
+                    </div>
+                  )}
+                </div>
               )}
               <label className={`${box} block cursor-pointer text-center font-medium hover:bg-muted`}>
                 {busy === 'upload' ? 'Uploading…' : 'Upload new image'}

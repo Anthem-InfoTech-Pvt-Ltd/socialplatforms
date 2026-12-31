@@ -8,17 +8,18 @@ import sql from 'mssql'
 import nodemailer from 'nodemailer'
 import { createClient } from '@supabase/supabase-js'
 import {
-  COMPANY, OCCASIONS, OCCASION_SCRIPT, buildCaptionContext, type OccasionId, type TemplateId,
+  COMPANY, OCCASIONS, OCCASION_SCRIPT, SITE_LABEL, buildCaptionContext, type OccasionId, type TemplateId,
 } from '@/lib/employee-post/config'
 
 // Google Chat "Anthem Space"
 const ACCOUNT_ID = process.env.AUTO_ACCOUNT_ID || '6d36f26b-8192-4980-b95f-e26714ebfb2e'
 const BUCKET = process.env.SUPABASE_POST_BUCKET || 'post-media'
 const DAY = 86_400_000
+const LOGO_ID = 'logo_1'
 
 // Auto posts aur refresh inhi templates mein se banenge
 const REFRESH_TEMPLATES: TemplateId[] = [
-  'skyfade', 'skyarch', 'bluecard', 'blueframe', 'bluesplit', 'skycircle', 'skycutout',
+  'skyfade', 'skyarch', 'bluecard', 'blueframe', 'bluesplit', 'skycircle', 'skycutout', 'skypolaroid',
 ]
 
 export const admin = () =>
@@ -47,9 +48,9 @@ async function employees() {
     },
   }).connect()
 
-  // Handles datetime columns and varchar (yyyy-mm-dd, dd/mm/yyyy, dd-mm-yyyy)
+  // Handles datetime columns and varchar (dd/mm/yyyy, yyyy-mm-dd, dd-mm-yyyy)
   const date = (col: string) =>
-    `CONVERT(varchar(10), COALESCE(TRY_CONVERT(date, ${col}, 23), TRY_CONVERT(date, ${col}, 103), TRY_CONVERT(date, ${col}, 105)), 23)`
+    `CONVERT(varchar(10), COALESCE(TRY_CONVERT(date, ${col}, 103), TRY_CONVERT(date, ${col}, 23), TRY_CONVERT(date, ${col}, 105)), 23)`
 
   try {
     const r = await pool.request().input('activeId', sql.Int, Number(process.env.EMPLOYEE_ACTIVE_ID || 1)).query(`
@@ -138,7 +139,7 @@ async function templateReference(m: Meta, template: TemplateId, origin: string, 
     headers: { 'Content-Type': 'application/json', ...auth },
     body: JSON.stringify({
       reference: true, occasionId: m.occasion, template, name: 'Name',
-      script: OCCASION_SCRIPT[m.occasion], logoId: 'logo_2',
+      script: OCCASION_SCRIPT[m.occasion], logoId: LOGO_ID,
     }),
   })
   if (!res.ok || !res.headers.get('content-type')?.startsWith('image/')) {
@@ -183,23 +184,29 @@ const font = async (name: string, pkg: string, weight: 400 | 700) => {
   return { name, weight, style: 'normal' as const, data: await res.arrayBuffer() }
 }
 
-// Greeting, naam aur years code se, taaki spelling galat na ho
+// Greeting, naam, description aur site URL code se, taaki spelling galat na ho
 async function textLayer(m: Meta) {
   const lines = GREETINGS[m.occasion] ?? ['Congratulations']
   const size = Math.min(112, Math.floor(480 / (Math.max(...lines.map((l) => l.length)) * 0.46)))
   const years = m.years > 0 && m.occasion !== 'birthday' ? `${m.years} Year${m.years > 1 ? 's' : ''}` : ''
+  const description = OCCASIONS[m.occasion].defaultSubline
   const box = (style: object, ...children: any[]) => h('div', { style: { display: 'flex', ...style } }, ...children)
 
   const element = box(
-    { width: '100%', height: '100%', backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.75) 40%, rgba(255,255,255,0) 60%)' },
+    { position: 'relative', width: '100%', height: '100%', backgroundImage: 'linear-gradient(90deg, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.75) 40%, rgba(255,255,255,0) 60%)' },
     box(
-      { flexDirection: 'column', justifyContent: 'center', width: 540, height: '100%', paddingLeft: 60, color: '#0B2E6F', fontFamily: 'Inter' },
+      { flexDirection: 'column', justifyContent: 'center', width: 540, height: '100%', paddingTop: 100, paddingLeft: 60, color: '#0B2E6F', fontFamily: 'Inter' },
       ...lines.map((l) => box({ fontFamily: 'Dancing Script', fontWeight: 700, fontSize: size, lineHeight: 1.1 }, l)),
       box({ width: 180, height: 7, borderRadius: 7, background: '#F5B61E', marginTop: 20, marginBottom: 28 }),
       box({ fontWeight: 700, fontSize: Math.min(52, Math.floor(470 / (m.name.length * 0.62))) }, m.name),
-      m.designation ? box({ fontSize: 26, marginTop: 8 }, m.designation) : null,
       years ? box({ fontWeight: 700, fontSize: 34, color: '#1D63D8', marginTop: 10 }, years) : null,
-      box({ fontSize: 24, marginTop: 36 }, `Team ${COMPANY}`)
+      box({ width: 450, fontSize: 24, lineHeight: 1.45, color: '#334155', marginTop: 22 }, description),
+      box({ fontWeight: 700, fontSize: 24, marginTop: 28 }, `Team ${COMPANY}`)
+    ),
+    // Company site: normal text
+    box(
+      { position: 'absolute', left: 0, bottom: 28, width: 1080, justifyContent: 'center', color: '#0B2E6F', fontFamily: 'Inter', fontWeight: 700, fontSize: 24, textShadow: '0 0 8px #FFFFFF' },
+      SITE_LABEL
     )
   )
 
@@ -242,8 +249,9 @@ export async function makeImage(
   const [card, text, logo] = await Promise.all([
     photoCard(m),
     textLayer(m),
-    readFile(path.join(process.cwd(), 'public', 'image', 'temp', 'logo', 'logo_2.png'))
-      .then((b) => sharp(b).resize({ width: 150, height: 150, fit: 'inside' }).png().toBuffer()),
+    // trim(): logo ke aas-paas ki khaali jagah hatata hai, isliye bada dikhta hai
+    readFile(path.join(process.cwd(), 'public', 'image', 'temp', 'logo', `${LOGO_ID}.png`))
+      .then((b) => sharp(b).trim().resize({ width: 420, height: 190, fit: 'inside' }).png().toBuffer()),
   ])
 
   let background: Buffer
@@ -257,7 +265,7 @@ export async function makeImage(
   }
 
   return sharp(background)
-    .composite([{ input: text }, card, { input: logo, top: 40, left: 50 }])
+    .composite([{ input: text }, card, { input: logo, top: 30, left: 50 }])
     .png()
     .toBuffer()
 }
@@ -270,11 +278,11 @@ export async function uploadImage(userId: string, data: Buffer, type = 'image/pn
   return db.storage.from(BUCKET).getPublicUrl(file).data.publicUrl
 }
 
-// Ready-made captions (free). Picks a random one, so "rewrite" can give a different text.
+// Ready-made captions (free). Picks a random one; designation nahi jata
 export async function makeCaption(m: Meta) {
   const years = m.years && m.occasion !== 'birthday' ? `${m.years} year${m.years > 1 ? 's' : ''}` : ''
   const list = OCCASIONS[m.occasion].captions
-  return list[Math.floor(Math.random() * list.length)](buildCaptionContext(m.name, m.designation, years))
+  return list[Math.floor(Math.random() * list.length)](buildCaptionContext(m.name, '', years))
 }
 
 async function notify(m: Meta, when: Date, imageUrl: string, origin: string) {
@@ -311,7 +319,6 @@ async function notify(m: Meta, when: Date, imageUrl: string, origin: string) {
           <p style="margin:0 0 20px">A ${esc(label.toLowerCase())} post has been created automatically. Please review it before it is published.</p>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;font-size:15px;margin-bottom:24px">
             ${row('Employee', m.name)}
-            ${m.designation ? row('Designation', m.designation) : ''}
             ${row('Occasion', label)}
             ${row('Scheduled for', `${date} (IST)`)}
           </table>
