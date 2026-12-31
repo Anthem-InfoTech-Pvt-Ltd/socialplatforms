@@ -167,9 +167,8 @@ function AccountPicker({ accounts, selected, onChange }: {
               type="button"
               aria-pressed={on}
               onClick={() => toggle(a.id)}
-              className={`flex items-center gap-2.5 rounded-lg border p-2 text-left transition ${
-                on ? 'border-primary bg-primary/10' : 'border-border bg-background hover:border-primary/50'
-              }`}
+              className={`flex items-center gap-2.5 rounded-lg border p-2 text-left transition ${on ? 'border-primary bg-primary/10' : 'border-border bg-background hover:border-primary/50'
+                }`}
             >
               <span
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${on ? '' : 'opacity-40 grayscale'}`}
@@ -275,7 +274,7 @@ function EditPopup({ post, accounts, reload, onClose }: {
       })
       const data = await res.json()
       if (!data.success) throw new Error(data.error)
-        const fresh = await reload()
+      const fresh = await reload()
       const newImage = fresh?.find((p) => p.id === post.id)?.media_urls?.[0]
       if (newImage && newImage !== post.media_urls?.[0]) await preload(newImage)
       if (action === 'save' || action === 'cancel') onClose()
@@ -315,7 +314,7 @@ function EditPopup({ post, accounts, reload, onClose }: {
 
           <div className="grid gap-4 overflow-y-auto p-5 md:grid-cols-[230px_minmax(0,1fr)]">
             <div className="space-y-2">
-                         {post.media_urls?.[0] && (
+              {post.media_urls?.[0] && (
                 <div className="relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={post.media_urls[0]} alt={titleOf(post)} className="w-full rounded-lg border border-border" />

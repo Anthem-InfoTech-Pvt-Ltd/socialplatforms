@@ -38,9 +38,21 @@ const STEP_COUNT = 6
 const inputCls =
   'w-full text-sm px-3 py-2 border border-border rounded-lg bg-background outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/10'
 
+// Aane wali (ya aaj ki) work anniversary ka number
 function yearsBadge(iso: string | null | undefined) {
   if (!iso) return ''
-  const years = Math.floor((Date.now() - new Date(iso).getTime()) / (365.25 * 24 * 3600 * 1000))
+  const joined = new Date(iso)
+  const month = joined.getUTCMonth()
+  const day = joined.getUTCDate()
+
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+
+  // Is saal ki anniversary nikal chuki hai to agle saal wali
+  let year = today.getFullYear()
+  if (new Date(year, month, day) < today) year += 1
+
+  const years = year - joined.getUTCFullYear()
   return years >= 1 ? `${years} Year${years === 1 ? '' : 's'}` : ''
 }
 
